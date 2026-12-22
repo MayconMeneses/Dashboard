@@ -47,6 +47,12 @@ describe('agregação por categoria', () => {
     const d = chartData(vendas(), spec({ kind: 'hbar', x: 'produto', y: 'valor', agg: 'mean' }));
     expect(Object.fromEntries(d.labels.map((l, i) => [l, d.values[i]]))).toEqual({ A: 150, B: 300 });
   });
+  it('o destaque escreve o mês em português', () => {
+    const s = spec({ x: 'data', y: 'taxa', agg: 'mean' });
+    const txt = insightFor(s, { labels: ['2026-01', '2026-02'], values: [5, 3] });
+    expect(txt).toMatch(/em jan\/2026/);
+    expect(txt).not.toMatch(/2026-0/);
+  });
   it('destaque de médias não fala em “% do total”', () => {
     const s = spec({ kind: 'hbar', x: 'produto', y: 'valor', agg: 'mean' });
     expect(insightFor(s, chartData(vendas(), s))).not.toMatch(/do total/);

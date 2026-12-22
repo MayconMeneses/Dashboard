@@ -20,6 +20,8 @@ import type { PainelCtx } from './app/painelCtx.js';
 import { initPainel, renderPainel } from './app/painelFiltros.js';
 import { initBusca, renderChips, renderPeriodo, syncBusca } from './app/topo.js';
 import { cellText, TYPE_NAMES } from './app/format.js';
+import { escolherForma } from './analytics/forma.js';
+import { ligarMenuExportar } from './app/menuExportar.js';
 import { initShell } from './app/shell.js';
 import { clearPending, handleFiles, initImport, startFile } from './app/importFlow.js';
 import { renderJoinPanel } from './app/joinPanel.js';
@@ -37,7 +39,7 @@ import { buildXlsx } from './xlsx.js';
 import { applyMerges } from './similar.js';
 import { filterByDate, pageOf, sortRows } from './tableview.js';
 import type { SortDir } from './tableview.js';
-import { compatibleStyles, toPercent, toPareto } from './shapes.js';
+import { toPercent, toPareto } from './shapes.js';
 import { chartData, clickFilters, HOW_TO, HOWTO_SHAPE, insightFor, kpis, qualityAlerts, rateData, rateInsight, suggestCharts } from './suggest.js';
 import type { ChartSpec, ColProfile, ColType, Dataset, JoinSpec, Table } from './types.js';
 
@@ -195,22 +197,14 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     card.append(el('p', { className: 'rate-pick' }, 'Positividade: ', sel, el('span', { className: 'muted' }, ' ' + rate.explain)));
   }
   // escolha do desenho: o sistema recomenda (regras em shapes.ts) e o usuário pode trocar por alternativas compatíveis
-  let shape: string = spec.kind === 'pivot' ? (spec.style ?? 'bar') : spec.kind === 'part' && !spec.part?.all ? 'donut' : spec.kind === 'profile' ? 'radar' : spec.kind === 'change' ? 'hbar' : spec.kind;
-  let why = spec.why ?? '';
-  if ((spec.kind === 'pivot' || spec.period) && !spec.rate) {
-    const opts = compatibleStyles({ ordered: !!spec.keepOrder || !!spec.period, preferBars: !!spec.period, series: d.datasets?.length ?? 0, labels: d.labels.length, positive: [...d.values, ...(d.datasets ?? []).flatMap((s) => s.values)].every((v) => Number.isNaN(v) || v >= 0) });
-    const rec = opts.find((o) => o.recommended) ?? opts[0]!;
-    const chosen = opts.find((o) => o.style === styleChoice[spec.id]) ?? (spec.style && spec.style !== rec.style && spec.lockStyle ? opts.find((o) => o.style === spec.style) : undefined) ?? rec;
-    shape = chosen.style;
-    why = `${chosen.recommended ? 'Recomendado pelo sistema: ' : ''}${chosen.why}`;
-    if (opts.length > 1) {
-      const sel = el('select', { ariaLabel: 'Tipo de gráfico' }, ...opts.map((o) => el('option', { value: o.style, selected: o.style === chosen.style }, o.label + (o.recommended ? ' · recomendado' : ''))));
-      sel.onchange = () => {
-        styleChoice[spec.id] = sel.value;
-        render();
-      };
-      card.append(el('p', { className: 'rate-pick' }, 'Tipo de gráfico: ', sel));
-    }
+  const { shape, why, opcoes } = escolherForma(spec, d, styleChoice[spec.id]);
+  if (opcoes.length > 1) {
+    const sel = el('select', { ariaLabel: 'Tipo de gráfico' }, ...opcoes.map((o) => el('option', { value: o.style, selected: o.style === shape }, o.label + (o.recommended ? ' · recomendado' : ''))));
+    sel.onchange = () => {
+      styleChoice[spec.id] = sel.value;
+      render();
+    };
+    card.append(el('p', { className: 'rate-pick' }, 'Tipo de gráfico: ', sel));
   }
   if (periodPick) card.append(periodPick);
   const insight = insightFor(spec, d) + (rate ? ' ' + rateInsight(rate) : '');
@@ -740,6 +734,7 @@ function init() {
     ($('shareDlg') as HTMLDialogElement).close();
   };
   $('btnPrint').onclick = () => window.print();
+  ligarMenuExportar();
   $('btnRestore').onclick = () => ((removed = new Set()), render());
   $('btnSaveProj').onclick = saveProject;
   const pf = $<HTMLInputElement>('projFile');

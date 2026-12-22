@@ -46,7 +46,11 @@ function clean(v: unknown): Cell {
 
 function toTableSimple(name: string, matrix: unknown[][]): Table {
   let rows2 = matrix.filter((r) => r.some((c) => c != null && String(c).trim() !== ''));
-  const blank = matrix.length - rows2.length;
+  // linhas vazias depois do último dado são só o fim do arquivo: não contam como linha ignorada
+  const vazia = (r: unknown[]) => r.every((c) => c == null || String(c).trim() === '');
+  let fim = matrix.length;
+  while (fim > 0 && vazia(matrix[fim - 1]!)) fim--;
+  const blank = fim - rows2.length;
   if (!rows2.length) return { name, columns: [], rows: [] };
   // linhas de título (poucas células preenchidas) acima do cabeçalho real são descartadas
   const cnt = (r: unknown[]) => r.filter((c) => c != null && String(c).trim() !== '').length;

@@ -2,8 +2,17 @@ import type { ChartSpec } from '../types.js';
 import { br } from './format.js';
 import { SeriesData } from './chartData.js';
 
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** “2026-01” vira “jan/2026”; qualquer outro rótulo passa sem mudança. */
+export function mesBr(label: string): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(label);
+  return m ? `${MESES[Number(m[2]) - 1]}/${m[1]}` : label;
+}
+
 /** Frase de destaque calculada a partir dos próprios dados do gráfico. */
-export function insightFor(spec: ChartSpec, d: SeriesData): string {
+export function insightFor(spec: ChartSpec, dados: SeriesData): string {
+  const d: SeriesData = { ...dados, labels: dados.labels.map(mesBr) };
   if (spec.kind === 'change' && d.values.length) {
     const hi = d.values[0]!;
     const lo = d.values[d.values.length - 1]!;
