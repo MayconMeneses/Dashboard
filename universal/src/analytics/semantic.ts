@@ -39,6 +39,11 @@ const PERCENT_NAME = /(%|percentual|porcentagem|propor[cç][aã]o|taxa|[ií]ndic
 const CURRENCY_NAME = /(valor|pre[cç]o|custo|receita|faturamento|sal[aá]rio|despesa|r\$)/i;
 const COUNT_NAME = /(qtd|quant|total|n[úu]mero de|casos|[óo]bitos|nascidos|habitantes|popula[cç][aã]o)/i;
 
+/** grandezas que não se acumulam: somar idades, notas ou temperaturas não responde a nada */
+const NAO_SOMA = /(^|[\s_.-])(idade|notas?(?![\s_.-]*fisca)|m[eé]dia|temperatura|altura|imc|umidade|press[aã]o|velocidade|pontua[cç][aã]o|score|satisfa[cç][aã]o)($|[\s_.-])/i;
+/** disciplina escolar como nome inteiro da coluna: os valores são notas */
+const DISCIPLINA = /^(matem[aá]tica|portugu[eê]s|l[ií]ngua portuguesa|hist[oó]ria|geografia|ci[eê]ncias|f[ií]sica|qu[ií]mica|biologia|ingl[eê]s|espanhol|reda[cç][aã]o|artes?|filosofia|sociologia|educa[cç][aã]o f[ií]sica)$/i;
+
 function firstFilled(t: Table, name: string): string {
   for (const r of t.rows) {
     const v = r[name];
@@ -86,6 +91,8 @@ export function semanticOf(p: ColProfile, t: Table, forced: Record<string, ColTy
         out.unit = 'currency';
         out.additive = true;
         say('Valor em dinheiro: pode ser somado.');
+      } else if (NAO_SOMA.test(p.name) || (DISCIPLINA.test(p.name.trim()) && (p.min ?? 0) >= 0 && (p.max ?? 0) <= 1000)) {
+        say(`“${p.name}” é uma grandeza que não se acumula: usa-se a média, não a soma.`);
       } else {
         if (p.type === 'integer' && COUNT_NAME.test(p.name)) out.unit = 'count';
         out.additive = true;

@@ -1,3 +1,4 @@
+import type { Explicacao } from '../analytics/explicacao.js';
 import type { Chart } from 'chart.js';
 import type L from 'leaflet';
 import { $, el } from '../app/dom.js';
@@ -36,8 +37,8 @@ export interface ReportContext {
 export function collectChart(card: HTMLElement, charts: Chart[]): ReportChart {
   const text = (sel: string) => (card.querySelector(sel) as HTMLElement | null)?.innerText.trim() ?? '';
   const paragraphs: string[] = [];
-  const desc = card.children[1] as HTMLElement | undefined;
-  if (desc?.tagName === 'P') paragraphs.push(desc.innerText.trim());
+  const desc = card.querySelector<HTMLElement>('.desc');
+  if (desc) paragraphs.push(desc.innerText.trim());
   const rate = card.querySelector('.rate-pick .muted') as HTMLElement | null;
   if (rate) paragraphs.push(rate.innerText.trim());
   const howto = [...card.querySelectorAll('.howto p')].map((x) => (x.textContent ?? '').trim());
@@ -49,6 +50,7 @@ export function collectChart(card: HTMLElement, charts: Chart[]): ReportChart {
     why: strip(howto[0], 'Por que:') || undefined,
     howTo: strip(howto[1], 'Como ler:') || undefined,
     images: [],
+    ...(card.dataset.explica ? (JSON.parse(card.dataset.explica) as Explicacao) : {}),
   };
   if (card.dataset.heat) chart.heat = JSON.parse(card.dataset.heat) as ReportChart['heat'];
   else if (card.querySelector('.map')) chart.note = 'Mapa omitido do relatório (depende de imagens externas); veja o painel.';
@@ -87,7 +89,6 @@ export function buildReportModel(ctx: ReportContext): ReportModel {
   records.push(['Linhas da tabela analisada', n(table.rows.length)], ['Linhas após filtros e período', n(t.rows.length)]);
   const criteria: string[] = [];
   for (const sp of ctx.specs) {
-    criteria.push(`${sp.title}: ${sp.description}`);
     for (const o of sp.rate?.options ?? []) criteria.push(`${o.label}: ${o.explain}`);
   }
   criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.');
@@ -102,7 +103,7 @@ export function buildReportModel(ctx: ReportContext): ReportModel {
     records,
     adjustments: describeState(ctx.state),
     kpis: kpis(t, ctx.kpiProf).map((k) => [k.label, k.hint ? `${k.value} (${k.hint})` : k.value] as [string, string]),
-    charts: ([...document.querySelectorAll('#charts .chart')] as HTMLElement[]).map((c) => collectChart(c, ctx.charts)),
+    charts: ([...document.querySelectorAll('#charts .chart:not([data-exemplo])')] as HTMLElement[]).map((c) => collectChart(c, ctx.charts)),
     criteria,
     limits,
     reproduce: `Abra o mesmo arquivo no Dashboard Universal ${__APP_VERSION__} com as mesmas opções de leitura e os mesmos ajustes listados na seção 1, ou use o HTML compartilhado gerado a partir desta análise. Este relatório descreve o estado do painel no momento da geração.`,
@@ -119,7 +120,7 @@ export function openPrintReport(ctx: ReportContext) {
   const dl = (rows: [string, string][]) => el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
   const list = (items: string[]) => (items.length ? el('ul', {}, ...items.map((x) => el('li', {}, x))) : el('p', { className: 'muted' }, 'Nenhum.'));
 
-  const live = [...document.querySelectorAll('#charts .chart')] as HTMLElement[];
+  const live = [...document.querySelectorAll('#charts .chart:not([data-exemplo])')] as HTMLElement[];
   const gallery = el('div', { className: 'charts' });
   for (const card of live) {
     const clone = card.cloneNode(true) as HTMLElement;
@@ -142,7 +143,6 @@ export function openPrintReport(ctx: ReportContext) {
 
   const criteria: string[] = [];
   for (const sp of ctx.specs) {
-    criteria.push(`${sp.title}: ${sp.description}`);
     for (const o of sp.rate?.options ?? []) criteria.push(`${o.label}: ${o.explain}`);
   }
   criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.');

@@ -21,6 +21,9 @@ import { initPainel, renderPainel } from './app/painelFiltros.js';
 import { initBusca, renderChips, renderPeriodo, syncBusca } from './app/topo.js';
 import { cellText, TYPE_NAMES } from './app/format.js';
 import { escolherForma } from './analytics/forma.js';
+import { mesBr } from './analytics/insights.js';
+import { explicar, POR_QUE } from './analytics/explicacao.js';
+import { explicarCartao } from './app/explicaCartao.js';
 import { ligarMenuExportar } from './app/menuExportar.js';
 import { initShell } from './app/shell.js';
 import { clearPending, handleFiles, initImport, startFile } from './app/importFlow.js';
@@ -164,11 +167,11 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     removed.add(spec.id);
     render();
   };
-  card.append(el('header', {}, el('h3', {}, spec.title), x), el('p', {}, spec.description));
+  card.append(el('header', {}, el('h3', {}, spec.title), x), el('p', { className: 'desc' }, spec.description));
 
   const rc = { card, spec, t, host, forced, basemap, onBasemap: (b: 'esri' | 'none') => ((basemap = b), render()), rerender: render };
   const byKind = registry.forKind(spec.kind)?.(rc);
-  if (byKind) return byKind;
+  if (byKind) return explicarCartao(byKind, explicar(spec, t, spec.kind), { porQue: spec.why ?? POR_QUE[spec.kind] ?? '', comoLer: spec.howTo ?? HOW_TO[spec.kind] ?? '' });
   let periodPick: HTMLElement | null = null;
   if (spec.kind === 'part' && spec.part && !spec.part.all && spec.x) {
     // rosca de um período: o usuário escolhe qual
@@ -209,8 +212,9 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
   if (periodPick) card.append(periodPick);
   const insight = insightFor(spec, d) + (rate ? ' ' + rateInsight(rate) : '');
   card.append(el('p', { className: 'insight' }, el('b', {}, 'Destaque: '), insight));
-  card.append(el('details', { className: 'howto' }, el('summary', {}, 'Por que este gráfico e como ler'), el('p', {}, el('b', {}, 'Por que: '), why || 'Escolhido pelo tipo dos dados.'), ...(spec.reasons?.length ? [el('ul', {}, ...spec.reasons.map((r) => el('li', {}, r)))] : []), el('p', {}, el('b', {}, 'Como ler: '), HOWTO_SHAPE[shape] ?? spec.howTo ?? HOW_TO[spec.kind] ?? '')));
+  card.append(el('details', { className: 'howto' }, el('summary', {}, 'Por que este gráfico e como ler'), el('p', {}, el('b', {}, 'Por que: '), why || POR_QUE[shape] || 'Escolhido pelo tipo dos dados.'), ...(spec.reasons?.length ? [el('ul', {}, ...spec.reasons.map((r) => el('li', {}, r)))] : []), el('p', {}, el('b', {}, 'Como ler: '), HOWTO_SHAPE[shape] ?? spec.howTo ?? HOW_TO[spec.kind] ?? '')));
 
+  explicarCartao(card, explicar(spec, t, shape, d));
   const byShape = registry.forShape(shape)?.({ ...rc, d });
   if (byShape) return byShape;
 
@@ -248,7 +252,7 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
   charts.push(
     new Chart(canvas, {
       type,
-      data: { labels, datasets: datasets as never },
+      data: { labels: labels.map(mesBr), datasets: datasets as never },
       options: {
         indexAxis: horizontal ? 'y' : 'x',
         responsive: true,

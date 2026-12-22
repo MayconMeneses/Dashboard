@@ -6,18 +6,23 @@ import { el } from './dom.js';
 import type { Agg } from '../analytics/chartData.js';
 
 let choice: ExploreChoice | null = null;
+let mexeu = false; // só vai para o relatório o que o usuário escolheu, não o exemplo inicial
 
 /** Cartão “Explorar por conta própria”: o usuário escolhe agrupamento, medida e cálculo; o gráfico usa os mesmos dados e filtros do painel. */
 export function explorerCard(full: Table, prof: ColProfile[], forced: Record<string, ColType>, draw: (spec: ChartSpec) => HTMLElement, rerender: () => void): HTMLElement | null {
   const sem = semanticProfile(full, prof, forced);
   const names = new Set(sem.map((s) => s.name));
-  if (!choice || !names.has(choice.x) || (choice.y && !names.has(choice.y))) choice = defaultChoice(sem);
+  if (!choice || !names.has(choice.x) || (choice.y && !names.has(choice.y))) {
+    choice = defaultChoice(sem);
+    mexeu = false;
+  }
   if (!choice) return null;
   const cur = choice;
   const pick = (label: string, value: string, opts: [string, string][], set: (v: string) => void) => {
     const sel = el('select', { ariaLabel: label }, ...opts.map(([v, n]) => el('option', { value: v, selected: v === value }, n)));
     sel.onchange = () => {
       set(sel.value);
+      mexeu = true;
       rerender();
     };
     return el('label', { className: 'explore-pick' }, `${label}: `, sel);
@@ -39,6 +44,7 @@ export function explorerCard(full: Table, prof: ColProfile[], forced: Record<str
   if (r.spec) {
     const g = draw(r.spec);
     g.querySelector('.x')?.remove(); // o gráfico muda pelas escolhas acima, não por “remover”
+    if (!mexeu) g.dataset.exemplo = '1';
     card.append(g);
   } else card.append(el('p', { className: 'muted', role: 'alert' }, r.problem));
   return card;

@@ -56,7 +56,9 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   const total = v.reduce((a, [x]) => a + x, 0);
   const top = sorted[0]!;
   const low = sorted[sorted.length - 1]!;
+  if (spec.kind === 'hist') return `Mais comum: ${d.labels[top[1]]} (${br(top[0])} registros, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}).`;
   if (spec.kind === 'line' || (spec.keepOrder && spec.kind !== 'donut')) {
+    if (v.length > 1 && top[0] === low[0]) return `O valor foi o mesmo em todos: ${br(top[0])}.${gap}`;
     const first = v[0]!;
     const last = v[v.length - 1]!;
     const delta = first[0] ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${br(((last[0] - first[0]) / first[0]) * 100)}%.` : '';

@@ -16,6 +16,9 @@ export function kpis(t: Table, prof: ColProfile[]): Kpi[] {
   const additive = m ? sem.find((s) => s.name === m.name)!.additive : true;
   if (m?.sum != null && additive) out.push({ label: `Total de ${m.name}`, value: fmtNum(m.sum), hint: `média ${fmtNum(m.mean!)} · mediana ${fmtNum(m.median!)}` });
   else if (m?.mean != null) out.push({ label: `Média de ${m.name}`, value: fmtNum(m.mean), hint: `mediana ${fmtNum(m.median!)} · mínimo ${fmtNum(m.min!)} · máximo ${fmtNum(m.max!)}` });
+  // dinheiro é o que mais se procura num resumo: entra mesmo quando não é a primeira medida do arquivo
+  const din = prof.find((p) => p.name !== m?.name && p.sum != null && sem.find((s) => s.name === p.name)?.unit === 'currency');
+  if (din && sem.find((s) => s.name === m?.name)?.unit !== 'currency') out.push({ label: `Total de ${din.name}`, value: fmtNum(din.sum!), hint: `média ${fmtNum(din.mean!)} · mediana ${fmtNum(din.median!)}` });
   // taxa (%) que sai de duas colunas: o indicador geral é soma ÷ soma, ao lado da média simples das linhas
   for (const r of findRelations(t, prof).filter((x) => x.bad.length === 0).slice(0, 2)) {
     let n = 0;

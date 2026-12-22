@@ -3,6 +3,7 @@ import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { detectarPares } from '../geo/pares.js';
 import { findRelations } from './quality.js';
 import { aggFor, explainColumns, semanticProfile } from './semantic.js';
+import { assinatura, colunasEquivalentes, complementos, escolherVariados, semRepeticao, variarFormas } from './curadoria.js';
 import { suggestTidy } from './tidy.js';
 
 /** Sugere gráficos conforme os tipos de coluna; `level` 1 = enxuto … 3 = completo. */
@@ -60,7 +61,8 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   if (t.rows.length >= 12) nums.slice(0, level === 1 ? 1 : level === 2 ? 3 : 5).forEach((m, i) => {
     out.push({ id: id('hist'), kind: 'hist', x: m.name, title: `Distribuição de ${m.name}`, description: `Quantos registros caem em cada faixa de “${m.name}”.`, score: 75 - i * 5 });
   });
-  const c0 = cats.find((c) => c.unique <= 25);
+  const eq = colunasEquivalentes(t, prof);
+  const c0 = cats.find((c) => c.unique <= 25 && !eq.has(c.name));
   if (c0 && nums[0] && level >= 2) out.push({ id: id('catnum'), kind: 'hbar', x: c0.name, y: nums[0].name, agg: how(nums[0].name).agg, title: `${nums[0].name} por ${c0.name}`, description: `${how(nums[0].name).word} de “${nums[0].name}” para cada valor de “${c0.name}”.`, score: 80 });
   // taxa (%) que sai de duas colunas: o gráfico por categoria usa a taxa geral (soma ÷ soma), não a média das taxas das linhas
   if (c0 && level >= 2) {
@@ -82,7 +84,13 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   const inMulti = new Set(out.filter((c) => c.kind === 'multi').flatMap((c) => [...(c.series ?? []), ...(c.lineSeries ?? [])]));
   const final = level >= 3 ? out : out.filter((c) => !(c.id.startsWith('lab') && c.y && inMulti.has(c.y)));
   const limit = period ? (level === 1 ? 6 : level === 2 ? 18 : 26) : level === 1 ? 4 : level === 2 ? 9 : 15;
-  return final.sort((a, b) => b.score - a.score).slice(0, limit).map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
+  // curadoria: completa as perguntas que faltam, tira o que só repetiria outro gráfico e só então aplica o limite
+  // o que a sugestão básica já traz tem preferência: o id dela pode estar guardado em projetos salvos
+  const jaTem = new Set(final.map((s) => assinatura(s, eq)));
+  const novos = level >= 2 && !labelCol ? complementos(t, prof, sem, nums, eq).filter((s) => !jaTem.has(assinatura(s, eq))) : [];
+  const todos = semRepeticao([...final, ...novos], eq);
+  const escolhidos = labelCol ? todos.sort((a, b) => b.score - a.score).slice(0, limit) : variarFormas(escolherVariados(todos, limit, prof), prof);
+  return escolhidos.map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
 }
 
 export function pearson(xs: number[], ys: number[]): number {

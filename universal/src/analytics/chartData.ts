@@ -151,6 +151,13 @@ export function chartData(t: Table, spec: ChartSpec): SeriesData {
     const lo = minOf(v);
     const hi = maxOf(v);
     const bins = Math.min(12, Math.max(4, Math.ceil(Math.sqrt(v.length))));
+    // números inteiros: faixas inteiras (“3”, “1–5”), nunca “1–1,67”
+    if (v.every(Number.isInteger)) {
+      const passo = Math.max(1, Math.ceil((hi - lo + 1) / 12));
+      const qtd = new Array<number>(Math.ceil((hi - lo + 1) / passo)).fill(0);
+      for (const x of v) qtd[Math.floor((x - lo) / passo)]!++;
+      return { labels: qtd.map((_, i) => (passo === 1 ? fmtNum(lo + i) : `${fmtNum(lo + i * passo)}–${fmtNum(lo + (i + 1) * passo - 1)}`)), values: qtd };
+    }
     const w = (hi - lo) / bins || 1;
     const counts = new Array<number>(bins).fill(0);
     for (const x of v) counts[Math.min(bins - 1, Math.floor((x - lo) / w))]!++;
