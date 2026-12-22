@@ -1,6 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { isAbsolute, join, resolve, sep } from 'node:path';
 import { audit } from '../audit.js';
 import type { AuthUser } from '../auth.js';
 import type { Config } from '../config.js';
@@ -40,16 +40,23 @@ export const getActiveImport = (db: Db) => db.prepare("SELECT * FROM imports WHE
 
 function insertFeatures(db: Db, importId: number, features: NormalizedFeature[]): void {
   const stmt = db.prepare(`INSERT INTO features (import_id, idx, source_id, type, name, folder_path, locality_raw, locality_key, geometry, lat, lng,
-    visit_date, exam_date, search_result, exam_result, triatomine_count, stage, sex, species, property_ref, pit_ref, channel, environment, property_count, zone, address, is_boundary, duplicate_of, raw_json, issues_json)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
+    visit_date, exam_date, search_result, exam_result, triatomine_count, stage, sex, species, property_ref, pit_ref, channel, environment, property_count, zone, address, is_boundary, duplicate_of)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`);
   for (const f of features) {
     stmt.run(
       importId, f.index, f.sourceId, f.type, f.name, f.folderPath.join(' / '), f.localityRaw, f.localityKey,
       f.geometry ? JSON.stringify(f.geometry) : null, f.lat, f.lng, f.visitDate, f.examDate, f.searchResult, f.examResult,
       f.triatomineCount, f.stage, f.sex, f.species, f.propertyRef, f.pitRef, f.channel, f.environment, f.propertyCount, f.zone, f.address, f.isBoundary ? 1 : 0, f.duplicateOf,
-      JSON.stringify(f.raw), JSON.stringify(f.issues),
     );
   }
+}
+
+/** Resolve o caminho gravado no banco contra a pasta de uploads, recusando qualquer escape dela. */
+export function resolveStoredPath(cfg: Config, storedPath: string): string {
+  const base = resolve(cfg.uploadDir);
+  const abs = isAbsolute(storedPath) ? resolve(storedPath) : resolve(base, storedPath);
+  if (!abs.startsWith(base + sep)) throw new ServiceError(400, 'caminho_invalido', 'O arquivo original não está disponível.');
+  return abs;
 }
 
 function runParse(db: Db, row: ImportRow, bytes: Uint8Array, mapping: FieldMapping): void {
@@ -77,8 +84,9 @@ export function stageImport(db: Db, cfg: Config, user: AuthUser, filename: strin
   if (bytes.length > cfg.maxUploadBytes) throw new ServiceError(413, 'arquivo_grande', `O arquivo excede o limite de ${Math.round(cfg.maxUploadBytes / 1048576)} MB.`);
   const sha = createHash('sha256').update(bytes).digest('hex');
   mkdirSync(cfg.uploadDir, { recursive: true });
-  const stored = join(cfg.uploadDir, `${randomUUID()}.bin`); // nome gerado pelo servidor (sem path traversal)
-  writeFileSync(stored, bytes, { mode: 0o600 });
+  // Guarda só o nome relativo no banco: restaurar o backup em outra pasta/máquina continua funcionando.
+  const stored = `${randomUUID()}.bin`; // nome gerado pelo servidor (sem path traversal)
+  writeFileSync(join(cfg.uploadDir, stored), bytes, { mode: 0o600 });
   const r = db.prepare("INSERT INTO imports (filename, sha256, size_bytes, stored_path, status, mapping_json, created_by, created_at) VALUES (?,?,?,?, 'staged', ?,?,?)").run(
     safeName, sha, bytes.length, stored, JSON.stringify(mapping), user.id, new Date().toISOString(),
   );
@@ -89,11 +97,11 @@ export function stageImport(db: Db, cfg: Config, user: AuthUser, filename: strin
   return after;
 }
 
-export function remapImport(db: Db, user: AuthUser, id: number, mapping: FieldMapping): ImportRow {
+export function remapImport(db: Db, cfg: Config, user: AuthUser, id: number, mapping: FieldMapping): ImportRow {
   const row = getImport(db, id);
   if (!row) throw new ServiceError(404, 'nao_encontrado', 'Importação não encontrada.');
   if (row.status !== 'staged' && row.status !== 'failed') throw new ServiceError(409, 'estado_invalido', 'Só é possível remapear importações ainda não ativadas.');
-  runParse(db, row, readFileSync(row.stored_path), mapping);
+  runParse(db, row, readFileSync(resolveStoredPath(cfg, row.stored_path)), mapping);
   audit(db, user, 'importacao_remapeada', `import:${id}`, mapping);
   return getImport(db, id)!;
 }

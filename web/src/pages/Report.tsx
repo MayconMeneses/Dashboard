@@ -9,8 +9,9 @@ import { MapPanel } from '../components/MapPanel';
 import { RecordsAppendix } from '../components/RecordsAppendix';
 import { api } from '../lib/api';
 import { downloadCsv } from '../components/charts';
-import { LABEL, filtersToQuery, formatDate, formatDateTime } from '../lib/format';
+import { LABEL, filtersToQuery, formatDate, formatDateTime, todayFortaleza } from '../lib/format';
 import { IS_STATIC, getSnapshot } from '../lib/static';
+import { select } from '../static/engine';
 import type { Filters, Locality, Me, Summary } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
 import { AboutPage } from './About';
@@ -38,7 +39,7 @@ export function ReportPage({ me, epoch }: { me: Me; epoch: number }) {
 
   function csvAll() {
     if (!snap) return;
-    const rows = snap.rec.filter((r) => ['captura', 'visita', 'pit'].includes(r.type));
+    const rows = select(snap.rec, { ...filters, layers: ['captura', 'visita', 'pit'] });
     downloadCsv(
       ['localidade', 'tipo', 'registro', 'data_captura', 'data_exame', 'resultado_exame', 'especie', 'fase', 'sexo', 'origem', 'ambiente', 'zona_pit', 'unidade_pit', 'latitude', 'longitude'],
       rows.map((r) => [r.locality_raw, LABEL[r.type] ?? r.type, r.name, r.visit_date, r.exam_date, r.type === 'captura' ? (LABEL[r.exam_result] ?? '') : '', r.species, r.stage, r.sex, r.channel === 'pit' ? 'PIT' : r.channel === 'captura' ? 'Campanha' : '', r.environment ? (LABEL[r.environment] ?? '') : '', r.zone ?? '', r.type === 'pit' ? r.pit_ref ?? '' : '', r.lat, r.lng]),
@@ -65,7 +66,7 @@ export function ReportPage({ me, epoch }: { me: Me; epoch: number }) {
       <header className="report-head">
         <h1>Vigilância de triatomíneos – Croatá/CE</h1>
         <p className="small muted" style={{ margin: 0 }}>
-          {v ? `Arquivo: ${v.arquivo} · dados de ${formatDateTime(v.ativadoEm)}` : 'Sem arquivo ativo'} · Relatório gerado em {formatDate(new Date().toISOString().slice(0, 10))}
+          {v ? `Arquivo: ${v.arquivo} · dados de ${formatDateTime(v.ativadoEm)}` : 'Sem arquivo ativo'} · Relatório gerado em {formatDate(todayFortaleza())}
         </p>
         <p className="small muted" style={{ margin: 0 }}>
           Ferramenta de apoio à análise; não substitui os formulários nem os procedimentos oficiais da vigilância. Resultado da busca e resultado do exame são medidas diferentes e nunca são somadas. “Sem dado” = o arquivo não traz a informação (não é zero).
@@ -73,9 +74,9 @@ export function ReportPage({ me, epoch }: { me: Me; epoch: number }) {
         <p className="small" style={{ margin: 0 }}><strong>Filtros aplicados:</strong> {chips.length ? chips.map((c) => c.label).join(' · ') : 'nenhum (todos os registros)'}</p>
       </header>
 
-      <Kpis summary={summary.data} loading={summary.loading} />
+      <Kpis summary={summary.data} loading={summary.loading} error={summary.error} onRetry={summary.reload} />
       <AnalyticsPanel filters={filters} epoch={epoch} onChange={noop} reportMode />
-      <ChartPanel filters={filters} epoch={epoch} selected={filters.locality} onSelect={noop} />
+      <ChartPanel filters={filters} epoch={epoch} selected={filters.locality} onSelect={noop} reportMode />
       <LocationMaps filters={filters} epoch={epoch} selected={filters.locality} onSelect={noop} />
       <LocalityNamesMap me={me} />
       <MapPanel me={me} filters={filters} epoch={epoch} selected={filters.locality} onSelect={noop} />

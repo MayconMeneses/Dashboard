@@ -77,7 +77,8 @@ export function FilterBar({ filters, onChange, localities, epoch = 0 }: { filter
         <fieldset>
           <legend>Espécie encontrada</legend>
           <div className="checks">
-            {(facets.data?.species ?? []).length === 0 && <span className="small muted">{facets.loading ? 'Carregando…' : 'Nenhuma espécie informada'}</span>}
+            {facets.error && <div className="notice erro" role="alert">{facets.error} <button className="small" onClick={facets.reload}>Tentar de novo</button></div>}
+            {(facets.data?.species ?? []).length === 0 && !facets.error && <span className="small muted">{facets.loading ? 'Carregando…' : 'Nenhuma espécie informada'}</span>}
             {(facets.data?.species ?? []).map((sp) => (
               <label key={sp.value}>
                 <input type="checkbox" checked={filters.species.includes(sp.value)} onChange={() => onChange({ ...filters, species: toggle(filters.species, sp.value) })} />

@@ -23,5 +23,7 @@ describe('format', () => {
   });
   it('formata tamanhos', () => {
     expect(formatBytes(2048)).toBe('2 KB');
+    expect(formatBytes(0)).toBe('0 KB');
+    expect(formatBytes(1048576)).toBe('1.0 MB');
   });
 });

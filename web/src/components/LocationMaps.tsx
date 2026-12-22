@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import states from '../assets/brasil-estados.json';
 import { api } from '../lib/api';
 import { COLORS, filtersToQuery } from '../lib/format';
-import type { Filters, Locality, MapFeature } from '../lib/types';
+import type { Filters, Locality, MapData } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
 
 type Ring = [number, number][];
@@ -97,7 +97,7 @@ export function LocationMaps({ filters, epoch, selected, onSelect }: Props) {
 
   const q = filtersToQuery({ ...filters, locality: undefined, q: undefined, layers: [] });
   const boundary = useAsync(() => api.get<{ geojson: GeoJSON.GeoJsonObject | null; source: string | null }>('/api/boundary'), []);
-  const map = useAsync(() => api.get<{ features: MapFeature[] }>(`/api/map?${q}`), [q, epoch]);
+  const map = useAsync(() => api.get<MapData>(`/api/map?${q}`), [q, epoch]);
   const locs = useAsync(() => api.get<Locality[]>(`/api/localities?${q}`), [q, epoch]);
   const stat = useMemo(() => new Map((locs.data ?? []).map((l) => [l.key, l])), [locs.data]);
   const ctx = useAsync(() => api.get<{ brasil: GeoJSON.GeoJsonObject | null; ceara: GeoJSON.GeoJsonObject | null }>('/api/context-maps'), []);
@@ -174,7 +174,9 @@ export function LocationMaps({ filters, epoch, selected, onSelect }: Props) {
 
         <figure className="loc loc-croata">
           <figcaption>Croatá e suas localidades</figcaption>
-          {!view && !map.loading && <div className="notice info">Sem áreas de localidades no arquivo ativo.</div>}
+          {map.error && <div className="notice erro" role="alert">{map.error} <button className="small" onClick={map.reload}>Tentar de novo</button></div>}
+          {map.data?.truncated && <div className="notice aviso no-print" role="status">O mapa mostra parte dos pontos: há {map.data.total ?? map.data.features.length} registros e o limite de desenho foi atingido. Reduza o período ou os filtros.</div>}
+          {!view && !map.loading && !map.error && <div className="notice info">Sem áreas de localidades no arquivo ativo.</div>}
           {view && (
             <div className="loc-svg-wrap">
               <svg viewBox={view.vb} role="group" aria-label="Mapa de Croatá com as áreas das localidades" onMouseLeave={() => setHover(null)}>

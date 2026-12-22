@@ -22,6 +22,7 @@ export function DashboardPage({ me, epoch, goImport }: { me: Me; epoch: number; 
   const [filters, setFilters] = useState<Filters>(() => ({ ...DEFAULT_FILTERS, ...fromUrl() }));
   const [focus, setFocus] = useState<{ lat: number; lng: number; n: number }>();
   useEffect(() => {
+    if (window.location.protocol === 'file:') return;
     const qs = filtersToQuery(filters);
     window.history.replaceState(null, '', qs ? `?${qs}` : window.location.pathname);
   }, [filters]);
@@ -53,8 +54,8 @@ export function DashboardPage({ me, epoch, goImport }: { me: Me; epoch: number; 
 
   return (
     <div className="stack">
-      {summary.error && <div className="notice erro" role="alert">{summary.error} <button className="small" onClick={summary.reload}>Tentar de novo</button></div>}
-      <Kpis summary={summary.data} loading={summary.loading} />
+      <Kpis summary={summary.data} loading={summary.loading} error={summary.error} onRetry={summary.reload} />
+      {locs.error && <div className="notice erro" role="alert">{locs.error} <button className="small" onClick={locs.reload}>Tentar de novo</button></div>}
       <FilterBar filters={filters} onChange={setFilters} localities={localities} epoch={epoch} />
       <AnalyticsPanel filters={filters} epoch={epoch} onChange={setFilters} />
       <div className="grid main-grid">

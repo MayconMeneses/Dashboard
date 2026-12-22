@@ -50,7 +50,7 @@ function recSql(activeId: number | null): string {
   return `WITH rec AS (${file}${manual})`;
 }
 
-function where(f: Filters, params: (string | number)[], opts: { skipLocality?: boolean } = {}): string {
+function where(f: Filters, params: (string | number)[], opts: { skipLocality?: boolean; searchPropertyRef?: boolean } = {}): string {
   const w: string[] = [];
   const add = (cond: string, ...vals: (string | number)[]) => {
     w.push(cond);
@@ -69,9 +69,11 @@ function where(f: Filters, params: (string | number)[], opts: { skipLocality?: b
   inList('species', f.species);
   inList('environment', f.environment);
   if (f.q) {
-    w.push("(name LIKE ? OR locality_raw LIKE ? OR species LIKE ? OR property_ref LIKE ?)");
+    const cols = ['name', 'locality_raw', 'species'];
+    if (opts.searchPropertyRef !== false) cols.push('property_ref');
+    w.push(`(${cols.map((c) => `${c} LIKE ?`).join(' OR ')})`);
     const like = `%${f.q.replace(/[%_]/g, '')}%`;
-    params.push(like, like, like, like);
+    params.push(...cols.map(() => like));
   }
   return w.length ? ` WHERE ${w.join(' AND ')}` : '';
 }
@@ -79,8 +81,17 @@ function where(f: Filters, params: (string | number)[], opts: { skipLocality?: b
 function ctx(db: Db) {
   const active = getActiveImport(db);
   const report = active?.report_json ? (JSON.parse(active.report_json) as ParseReport) : null;
-  const hasManual = ((db.prepare('SELECT COUNT(*) AS n FROM manual_visits WHERE voided_at IS NULL').get() as { n: number }).n ?? 0) > 0;
-  return { active, report, hasManual, sql: recSql(active?.id ?? null) };
+  const manual = db
+    .prepare("SELECT COUNT(*) AS n, SUM(search_result = 'sem_captura') AS sem, SUM(search_result = 'com_captura') AS com FROM manual_visits WHERE voided_at IS NULL")
+    .get() as { n: number; sem: number | null; com: number | null };
+  return {
+    active,
+    report,
+    hasManual: (manual.n ?? 0) > 0,
+    hasManualSemCaptura: (manual.sem ?? 0) > 0,
+    hasManualComCaptura: (manual.com ?? 0) > 0,
+    sql: recSql(active?.id ?? null),
+  };
 }
 
 export interface Kpi {
@@ -91,7 +102,7 @@ export interface Kpi {
 }
 
 export function getSummary(db: Db, f: Filters) {
-  const { active, report, hasManual, sql } = ctx(db);
+  const { active, report, hasManual, hasManualSemCaptura, hasManualComCaptura, sql } = ctx(db);
   const params: (string | number)[] = [];
   const w = where(f, params);
   const rows = db.prepare(`${sql} SELECT type, search_result, exam_result, origin, triatomine_count, locality_key FROM rec${w}`).all(...params) as {
@@ -119,10 +130,10 @@ export function getSummary(db: Db, f: Filters) {
     kpis: {
       localidades: kpi(loc.size, loc.size > 0 || has('localidade'), 'localidades', 'Nenhuma localidade identificada.'),
       visitas: kpi(count((r) => r.type === 'visita'), has('visita') || hasManual, 'visitas', 'Nenhuma visita registrada no arquivo nem manualmente.'),
-      comCaptura: kpi(count((r) => r.search_result === 'com_captura'), has('captura') || has('visita') || hasManual, 'registros', 'Sem registros de captura ou visita.'),
+      comCaptura: kpi(count((r) => r.search_result === 'com_captura'), has('captura') || has('visita') || hasManualComCaptura, 'registros', 'Sem registros de captura ou visita.'),
       semCaptura: kpi(
         count((r) => r.search_result === 'sem_captura'),
-        !!seen?.resultado_busca || hasManual,
+        !!seen?.resultado_busca || hasManualSemCaptura,
         'buscas',
         'O arquivo não informa buscas sem captura. A ausência de ponto não significa busca negativa; registre visitas sem captura manualmente.',
       ),
@@ -222,7 +233,7 @@ export function getMapFeatures(db: Db, f: Filters) {
   const recWhere = w ? `${w} AND type NOT IN ${GEO}` : ` WHERE type NOT IN ${GEO}`;
   const cols = 'rid, origin, type, name, locality_key, locality_raw, visit_date, search_result, exam_result, triatomine_count, species, channel, environment, lat, lng, geometry, is_boundary';
   const rows = db
-    .prepare(`${sql} SELECT ${cols} FROM rec${geoWhere} UNION ALL SELECT ${cols} FROM rec${recWhere} LIMIT 20000`)
+    .prepare(`${sql} SELECT ${cols} FROM rec${geoWhere} UNION ALL SELECT ${cols} FROM rec${recWhere} ORDER BY rid LIMIT 20000`)
     .all(...geoParams, ...params) as Record<string, unknown>[];
   const features = [];
   for (const r of rows) {
@@ -248,23 +259,35 @@ export function getFacets(db: Db) {
 
 const SORTABLE = new Set(['channel', 'environment', 'type', 'name', 'locality_raw', 'visit_date', 'search_result', 'exam_result', 'triatomine_count', 'species', 'origin']);
 
-export function getRecords(db: Db, f: Filters, opts: { page: number; pageSize: number; sort?: string; dir?: string; includeAddress: boolean }) {
+export function getRecords(
+  db: Db,
+  f: Filters,
+  opts: { page: number; pageSize: number; sort?: string; dir?: string; includeAddress: boolean; includePropertyRef?: boolean },
+) {
   const { sql } = ctx(db);
   const params: (string | number)[] = [];
   const base: Filters = { ...f, layers: f.layers?.length ? f.layers : ['captura', 'visita', 'pit'] };
-  const w = where(base, params);
+  const w = where(base, params, { searchPropertyRef: opts.includePropertyRef === true });
   const total = (db.prepare(`${sql} SELECT COUNT(*) AS n FROM rec${w}`).get(...params) as { n: number }).n;
   const sort = opts.sort && SORTABLE.has(opts.sort) ? opts.sort : 'visit_date';
   const dir = opts.dir === 'asc' ? 'ASC' : 'DESC';
-  const cols = `rid, origin, type, name, locality_raw, visit_date, exam_date, search_result, exam_result, triatomine_count, stage, sex, species, property_ref, pit_ref, channel, environment, lat, lng, duplicate_of, notes${opts.includeAddress ? ', address' : ''}`;
+  const cols = `rid, origin, type, name, locality_raw, visit_date, exam_date, search_result, exam_result, triatomine_count, stage, sex, species, ${opts.includePropertyRef ? 'property_ref, ' : ''}pit_ref, channel, environment, lat, lng, duplicate_of, notes${opts.includeAddress ? ', address' : ''}`;
   const rows = db
     .prepare(`${sql} SELECT ${cols} FROM rec${w} ORDER BY ${sort} IS NULL, ${sort} ${dir}, rid LIMIT ? OFFSET ?`)
     .all(...params, opts.pageSize, (opts.page - 1) * opts.pageSize);
   return { total, page: opts.page, pageSize: opts.pageSize, rows };
 }
 
-export function getAllRecordsForExport(db: Db, f: Filters, includeAddress: boolean) {
-  return getRecords(db, f, { page: 1, pageSize: 100000, sort: 'locality_raw', dir: 'asc', includeAddress }).rows as Record<string, unknown>[];
+export function getAllRecordsForExport(db: Db, f: Filters, includeAddress: boolean, includePropertyRef = false) {
+  const pageSize = 5000;
+  const first = getRecords(db, f, { page: 1, pageSize, sort: 'locality_raw', dir: 'asc', includeAddress, includePropertyRef });
+  const rows = [...(first.rows as Record<string, unknown>[])];
+  for (let page = 2; rows.length < first.total; page++) {
+    const next = getRecords(db, f, { page, pageSize, sort: 'locality_raw', dir: 'asc', includeAddress, includePropertyRef });
+    if (!next.rows.length) break;
+    rows.push(...(next.rows as Record<string, unknown>[]));
+  }
+  return rows;
 }
 
 /** Linhas do arquivo ativo no formato do painel compartilhável (para os gráficos de análise, calculados pelo mesmo código nos dois modos). */

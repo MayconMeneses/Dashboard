@@ -1,10 +1,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join, resolve, sep } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import type { Config } from './config.js';
 import type { Db } from './db.js';
 
 const MAX_BACKUP_BYTES = 400 * 1024 * 1024;
+
+export class BackupTooLargeError extends Error {}
 
 /**
  * Backup completo: cópia consistente do banco (VACUUM INTO) + arquivos originais enviados, em um ZIP.
@@ -22,7 +25,7 @@ export function createBackup(db: Db, cfg: Config, now = new Date()): { name: str
         const p = join(cfg.uploadDir, f);
         if (!statSync(p).isFile()) continue;
         total += statSync(p).size;
-        if (total > MAX_BACKUP_BYTES) throw new Error('Os dados passam de 400 MB; copie a pasta de dados manualmente.');
+        if (total > MAX_BACKUP_BYTES) throw new BackupTooLargeError('Os dados passam de 400 MB; copie a pasta de dados manualmente.');
         files[`uploads/${f}`] = new Uint8Array(readFileSync(p));
       }
     }
@@ -59,12 +62,30 @@ export function restoreBackup(zip: Uint8Array, cfg: Config, now = new Date()): {
   writeFileSync(cfg.dbFile, dbBytes, { mode: 0o600 });
   mkdirSync(cfg.uploadDir, { recursive: true });
   let n = 0;
+  const restored = new Set<string>();
   for (const [name, bytes] of Object.entries(entries)) {
     if (!name.startsWith('uploads/')) continue;
     const target = resolve(cfg.uploadDir, basename(name));
     if (!target.startsWith(resolve(cfg.uploadDir) + sep) || dirname(target) !== resolve(cfg.uploadDir)) continue;
     writeFileSync(target, bytes, { mode: 0o600 });
+    restored.add(basename(name));
     n++;
+  }
+  // O banco do backup pode apontar para caminhos absolutos da máquina antiga. Reescreve só
+  // as linhas cujo arquivo veio no ZIP, usando o nome relativo recém-gravado.
+  if (restored.size) {
+    const restoredDb = new DatabaseSync(cfg.dbFile);
+    try {
+      const rows = restoredDb.prepare('SELECT id, stored_path FROM imports').all() as { id: number; stored_path: string }[];
+      const update = restoredDb.prepare('UPDATE imports SET stored_path = ? WHERE id = ?');
+      for (const row of rows) {
+        // Aceita caminhos gravados no Windows (\\ e :) mesmo quando a restauração roda em outro sistema.
+        const name = row.stored_path.replace(/\\/g, '/').split('/').pop() ?? '';
+        if (restored.has(name)) update.run(name, row.id);
+      }
+    } finally {
+      restoredDb.close();
+    }
   }
   return { restoredUploads: n, previousDb };
 }

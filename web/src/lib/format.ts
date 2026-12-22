@@ -17,8 +17,6 @@ export const LABEL: Record<string, string> = {
   outro: 'Outro',
   arquivo: 'Arquivo',
   manual: 'Registro manual',
-  captura_campanha: 'Captura em campanha',
-  pit_canal: 'PIT',
   intra: 'Intradomicílio',
   peri: 'Peridomicílio',
   intra_peri: 'Intra e peridomicílio',
@@ -74,5 +72,6 @@ export function filtersToQuery(f: Filters, extra: Record<string, string | number
 }
 
 export function formatBytes(n: number): string {
-  return n > 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
+  if (n <= 0) return '0 KB';
+  return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`;
 }

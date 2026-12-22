@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../audit.js';
@@ -6,10 +6,10 @@ import { requirePermission, requireUser } from '../auth.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db.js';
 import type { FieldMapping, ParseReport } from '../parsing/index.js';
-import { ServiceError, activateImport, discardImport, getImport, importReportText, remapImport, restoreImport, stageImport, type ImportRow } from '../services/importer.js';
+import { ServiceError, activateImport, discardImport, getImport, importReportText, remapImport, resolveStoredPath, restoreImport, stageImport, type ImportRow } from '../services/importer.js';
 
 const FEATURE_TYPES = ['localidade', 'visita', 'captura', 'pit', 'area', 'rota', 'outro'] as const;
-const CANON = ['localidade', 'data_visita', 'data_exame', 'resultado_busca', 'resultado_exame', 'quantidade', 'fase', 'sexo', 'especie', 'endereco', 'imovel', 'pit', 'id_origem', 'ignorar'] as const;
+const CANON = ['localidade', 'data_visita', 'data_exame', 'resultado_busca', 'resultado_exame', 'quantidade', 'fase', 'sexo', 'especie', 'endereco', 'imovel', 'pit', 'id_origem', 'canal', 'ambiente', 'fase_sexo', 'qtd_imoveis', 'zona', 'ignorar'] as const;
 const mappingSchema = z.object({
   fields: z.record(z.string().max(120), z.enum(CANON)).optional(),
   folders: z.record(z.string().max(240), z.enum(FEATURE_TYPES)).optional(),
@@ -80,7 +80,7 @@ export function registerImportRoutes(app: FastifyInstance, db: Db, cfg: Config):
     if (!user) return;
     const parsed = mappingSchema.safeParse(req.body);
     if (!parsed.success) throw new ServiceError(400, 'mapeamento_invalido', 'Mapeamento inválido.');
-    const row = remapImport(db, user, idParam(req.params), parsed.data);
+    const row = remapImport(db, cfg, user, idParam(req.params), parsed.data);
     return reply.code(row.status === 'failed' ? 422 : 200).send(present(row));
   });
 
@@ -119,7 +119,9 @@ export function registerImportRoutes(app: FastifyInstance, db: Db, cfg: Config):
     if (!user) return;
     const row = getImport(db, idParam(req.params));
     if (!row) throw new ServiceError(404, 'nao_encontrado', 'Importação não encontrada.');
+    const path = resolveStoredPath(cfg, row.stored_path);
+    if (!existsSync(path)) throw new ServiceError(404, 'arquivo_nao_encontrado', 'O arquivo original não está disponível.');
     audit(db, user, 'original_baixado', `import:${row.id}`);
-    return reply.header('Content-Type', 'application/octet-stream').header('Content-Disposition', `attachment; filename="${row.filename.replace(/"/g, '')}"`).send(readFileSync(row.stored_path));
+    return reply.header('Content-Type', 'application/octet-stream').header('Content-Disposition', `attachment; filename="${row.filename.replace(/"/g, '')}"`).send(readFileSync(path));
   });
 }

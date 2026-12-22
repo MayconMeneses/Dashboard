@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, ApiError } from './lib/api';
 import { formatDateTime } from './lib/format';
 import type { Me, Summary } from './lib/types';
@@ -13,6 +13,14 @@ import { ManualPage } from './pages/Manual';
 
 type Page = 'painel' | 'dados' | 'manual' | 'sobre' | 'relatorio' | 'usuarios';
 
+function pageAllowed(me: Me, page: Page): boolean {
+  if (page === 'painel' || page === 'relatorio') return true;
+  if (page === 'usuarios') return !!me.permissions.administrar;
+  if (page === 'dados') return me.permissions.importar;
+  if (page === 'manual') return me.permissions.manual;
+  return page === 'sobre' && IS_STATIC;
+}
+
 const staticMe = (): Me => ({
   username: 'visitante',
   role: 'leitor',
@@ -22,14 +30,43 @@ const staticMe = (): Me => ({
 
 export function App() {
   const [me, setMe] = useState<Me | null | undefined>(IS_STATIC ? staticMe() : undefined);
+  const [meError, setMeError] = useState<string | null>(null);
   const [page, setPage] = useState<Page>('painel');
   const [version, setVersion] = useState<Summary['versao']>(null);
   const [dataEpoch, setDataEpoch] = useState(0);
 
-  useEffect(() => {
+  const loadMe = useCallback(() => {
     if (IS_STATIC) return;
-    api.get<Me>('/api/me').then(setMe, (e: unknown) => setMe(e instanceof ApiError && e.status === 401 ? null : null));
+    setMeError(null);
+    api.get<Me>('/api/me').then(
+      (m) => {
+        setMe(m);
+        setMeError(null);
+      },
+      (e: unknown) => {
+        if (e instanceof ApiError && (e.status === 401 || e.status === 403)) {
+          setMe(null);
+          return;
+        }
+        setMeError(e instanceof ApiError ? e.message : 'Não foi possível verificar a sessão.');
+      },
+    );
   }, []);
+  useEffect(() => { loadMe(); }, [loadMe]);
+
+  const lastUser = useRef<string | null>(null);
+  useEffect(() => {
+    if (!me) {
+      lastUser.current = null;
+      return;
+    }
+    if (lastUser.current !== me.username) {
+      lastUser.current = me.username;
+      setPage('painel');
+    } else if (!pageAllowed(me, page)) {
+      setPage('painel');
+    }
+  }, [me, page]);
 
   const refresh = useCallback(() => setDataEpoch((n) => n + 1), []);
   useEffect(() => {
@@ -37,7 +74,19 @@ export function App() {
     api.get<Summary>('/api/summary').then((s) => setVersion(s.versao), () => setVersion(null));
   }, [me, dataEpoch]);
 
-  if (me === undefined) return <div className="container" role="status">Carregando…</div>;
+  if (me === undefined) {
+    return (
+      <div className="container" style={{ marginTop: 24 }}>
+        {meError ? (
+          <div className="notice erro" role="alert">
+            {meError} <button className="small" onClick={loadMe}>Tentar de novo</button>
+          </div>
+        ) : (
+          <div role="status">Carregando…</div>
+        )}
+      </div>
+    );
+  }
   if (me === null) return <LoginPage onLogin={(m) => setMe(m)} />;
 
   const tabs: [Page, string][] = [['painel', 'Painel']];
@@ -49,6 +98,13 @@ export function App() {
 
   return (
     <>
+      {meError && (
+        <div className="container" style={{ marginTop: 8 }}>
+          <div className="notice erro" role="alert">
+            {meError} <button className="small" onClick={loadMe}>Tentar de novo</button>
+          </div>
+        </div>
+      )}
       <header className="top">
         <div className="container">
           <div className="brand">

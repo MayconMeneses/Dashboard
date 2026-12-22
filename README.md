@@ -73,7 +73,7 @@ Painel web que lê arquivos **KML/KMZ** da campanha e mostra, por localidade, o 
 
 ## Como executar
 
-Requisitos: Node.js 22+.
+Requisitos: Node.js 22.13 ou mais novo.
 
 ```bash
 npm install
@@ -95,7 +95,7 @@ Outros usuários: `npm run user:create -- <usuario> <senha(>=10)> <admin|analist
 | `COOKIE_SECURE` | `false` | Marque `true` atrás de HTTPS. |
 | `SESSION_HOURS` | `12` | Duração da sessão. |
 | `CARTO_API_KEY` | — | Chave dos mapas-base CARTO (https://carto.com/basemaps/apikey). Sem ela os mapas CARTO mostram marca d'água; com ela o padrão passa a ser o “Voyager”. **Nunca grave a chave no código/repositório.** |
-| `BOUNDARY_FILE`, `BOUNDARY_SOURCE` | — | GeoJSON do limite municipal oficial (ex.: malha municipal do IBGE de Croatá) e o texto da fonte exibido no mapa. |
+| `BOUNDARY_FILE`, `BOUNDARY_SOURCE` | `boundary/croata-ibge.geojson`, com a fonte do IBGE (Croatá-CE, 2304236, malha 04/2021) | GeoJSON do limite municipal oficial (ex.: malha municipal do IBGE de Croatá) e o texto da fonte exibido no mapa. Sem `BOUNDARY_FILE`, usa o arquivo do repositório quando ele existe. |
 
 ## Painel compartilhável (um único arquivo HTML)
 

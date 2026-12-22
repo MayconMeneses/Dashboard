@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { strToU8, unzipSync, zipSync } from 'fflate';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { buildApp } from '../src/app.js';
 import { createBackup, restoreBackup } from '../src/backup.js';
 import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
@@ -53,6 +54,16 @@ describe('usuários (somente administrador)', () => {
     const novo = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'analista', password: 'outra-senha-123' } });
     expect(novo.statusCode).toBe(200);
   });
+  it('trocar a própria senha mantém a sessão atual e encerra as outras', async () => {
+    const me = userId('admin');
+    const login2 = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'admin', password: 'senha-admin-123456' } });
+    const segunda = `${String(login2.cookies[0]!.name)}=${String(login2.cookies[0]!.value)}`;
+    expect((await patch(`/api/users/${me}`, { password: 'nova-senha-admin-123' })).statusCode).toBe(200);
+    expect((await get(ctx, '/api/summary', 'admin')).statusCode).toBe(200); // a sessão usada na troca continua válida
+    expect((await ctx.app.inject({ method: 'GET', url: '/api/summary', headers: { cookie: segunda } })).statusCode).toBe(401);
+    const novo = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'admin', password: 'nova-senha-admin-123' } });
+    expect(novo.statusCode).toBe(200);
+  });
   it('não deixa o admin se trancar para fora nem remover o último admin', async () => {
     const me = userId('admin');
     expect((await patch(`/api/users/${me}`, { active: false })).json().error).toBe('proprio_usuario');
@@ -72,7 +83,8 @@ describe('usuários (somente administrador)', () => {
 describe('backup e restauração', () => {
   it('gera ZIP com banco e originais, só para o admin, e restaura em outra pasta', async () => {
     const up = await upload(ctx, 'analista', 'campanha.kml', SAMPLE);
-    await post(ctx, `/api/imports/${up.json().id}/activate`, { confirm: true }, 'analista');
+    const importId = up.json().id as number;
+    await post(ctx, `/api/imports/${importId}/activate`, { confirm: true }, 'analista');
     expect((await get(ctx, '/api/admin/backup', 'analista')).statusCode).toBe(403);
     const r = await get(ctx, '/api/admin/backup');
     expect(r.statusCode).toBe(200);
@@ -88,6 +100,14 @@ describe('backup e restauração', () => {
     const db2 = openDb(cfg.dbFile);
     expect((db2.prepare("SELECT COUNT(*) AS n FROM imports WHERE status = 'active'").get() as { n: number }).n).toBe(1);
     expect((db2.prepare('SELECT COUNT(*) AS n FROM features').get() as { n: number }).n).toBeGreaterThan(20);
+    const stored = db2.prepare('SELECT stored_path FROM imports WHERE id = ?').get(importId) as { stored_path: string };
+    expect(stored.stored_path).not.toContain('/');
+    expect(stored.stored_path).not.toContain('\\');
+    // o banco restaurado já aponta para o arquivo recém-gravado: baixar o original continua funcionando
+    const app2 = buildApp(db2, cfg);
+    const dl = await app2.inject({ method: 'GET', url: `/api/imports/${importId}/original`, headers: { cookie: ctx.cookie.admin } });
+    expect(dl.statusCode).toBe(200);
+    expect(Buffer.from(dl.rawPayload)).toEqual(Buffer.from(SAMPLE));
     db2.close(); // a restauração real roda com o servidor parado; no Windows não dá para renomear o arquivo enquanto ele está aberto
     // restaurar de novo guarda o banco anterior
     const again = restoreBackup(new Uint8Array(r.rawPayload), cfg);

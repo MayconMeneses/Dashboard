@@ -18,4 +18,11 @@ if (userCount === 0) {
 }
 
 const app = buildApp(db, cfg);
-app.listen({ port: cfg.port, host: cfg.host }).then(() => console.log(`Servidor em http://${cfg.host}:${cfg.port}`));
+app
+  .listen({ port: cfg.port, host: cfg.host })
+  .then(() => console.log(`Servidor em http://${cfg.host}:${cfg.port}`))
+  .catch((e: NodeJS.ErrnoException) => {
+    const motivo = e.code === 'EADDRINUSE' ? 'a porta já está em uso por outro processo' : (e.message || 'erro desconhecido');
+    console.error(`Falha ao iniciar o servidor em ${cfg.host}:${cfg.port}: ${motivo}.`);
+    process.exit(1);
+  });

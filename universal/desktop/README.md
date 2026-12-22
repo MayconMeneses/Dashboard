@@ -26,7 +26,7 @@ No Linux é preciso o `wine` (com suporte a 32 bits). No Windows não precisa de
 
 ## Atualização automática (instalador completo)
 - Ao abrir (programa 0.4.0 ou mais novo), o programa consulta `universal/atualizacao/versao.json` no GitHub (HTTPS) na hora. Se houver painel mais novo, **pergunta “Atualizar agora / Depois” antes de baixar**; só com o “sim” baixa `index.html`, confere o **SHA-256** e a estrutura, guarda em `%APPDATA%`, recarrega e reabre o arquivo que estava aberto. “Depois” não guarda nada e a pergunta volta na próxima abertura. Também há **Ajuda → Verificar atualizações**. Programas 0.3.0 mantêm o comportamento antigo (baixam e depois perguntam).
-- Só o painel (um HTML de ~0,5 MB) é atualizado; o programa (Electron) muda raramente. Se uma versão exigir programa novo (`programaMinimo` no manifesto), ele avisa para baixar o instalador de novo.
+- Só o painel (um HTML de ~4,4 MiB) é atualizado; o programa (Electron) muda raramente. Se uma versão exigir programa novo (`programaMinimo` no manifesto), ele avisa para baixar o instalador de novo.
 - Dá para desligar a consulta automática em **Ajuda → Verificar atualizações ao abrir** (programa 0.3.0 ou mais novo; vale a escolha de cada instalação).
 - Sem internet nada acontece: o programa usa o painel já instalado.
 
