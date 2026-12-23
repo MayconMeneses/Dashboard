@@ -5,6 +5,8 @@ import { insightFor } from '../src/analytics/insights.js';
 import { exibir } from '../src/analytics/nomes.js';
 import { semanticProfile } from '../src/analytics/semantic.js';
 import { linhasDeTotal, parseFile } from '../src/parse.js';
+import { unirPaginas } from '../src/pdfPaginas.js';
+import { comoAparece, formatoDoCodigo } from '../src/xlsxFormatos.js';
 import { ordemNoTempo, profileTable, toDate, toNumber } from '../src/profile.js';
 
 const csv = async (linhas: string[]) => (await parseFile('x.csv', new TextEncoder().encode(linhas.join('\n')))).tables[0]!;
@@ -64,4 +66,17 @@ describe('frases do destaque', () => {
     expect(insightFor(dia, d)).not.toMatch(/ a 04\/05\/2025: /);
   });
   it('acento em -ência e -ância', () => expect([exibir('incidencia_mensal', ['incidencia_mensal']), exibir('distancia', ['distancia'])]).toEqual(['Incidência mensal', 'Distância']));
+});
+
+describe('formato da célula no Excel', () => {
+  it.each([['0%', '%'], ['0.00%', '%'], ['"R$" #,##0.00', 'R$'], ['_-[$R$-416]\\ * #,##0.00_-', 'R$'], ['&quot;R$&quot;\\ #,##0.00', 'R$'], ['[$€-407] #,##0', '€'], ['[$$-409]#,##0.00', '$'], ['"$"#,##0', '$'], ['General', undefined], ['dd/mm/yyyy', undefined], ['#,##0.00', undefined], ['0" (100% = meta)"', undefined], ['[$-416]mmm/yy', undefined]])('%s → %s', (c, f) => expect(formatoDoCodigo(c)).toBe(f));
+  it('escreve como a planilha mostra, sem perder casas', () => expect([comoAparece(0.6, '%'), comoAparece(0.07, '%'), comoAparece(-0.125, '%'), comoAparece(1234.5, 'R$'), comoAparece(-10.3333, 'R$')]).toEqual(['60%', '7%', '-12,5%', 'R$ 1.234,50', '-R$ 10,3333']));
+});
+
+describe('tabela de PDF que passa de uma página para outra', () => {
+  const cab = ['Item', 'Cidade', 'Valor'];
+  it('tira cabeçalho, título e número de página repetidos', () => expect(unirPaginas([[['Relatório', '', ''], cab, ['a', 'X', '1'], ['Página 1 de 2', '', '']], [['Relatório', '', ''], cab, ['b', 'Y', '2'], ['Página 2 de 2', '', '']]])).toEqual([['Relatório', '', ''], cab, ['a', 'X', '1'], ['b', 'Y', '2'], []]));
+  it('continua sem cabeçalho na segunda página', () => expect(unirPaginas([[cab, ['a', 'X', '1']], [['b', 'Y', '2']]])).toEqual([cab, ['a', 'X', '1'], ['b', 'Y', '2'], []]));
+  it('título diferente em cada página: quadros separados', () => expect(unirPaginas([[['Janeiro', '', ''], cab, ['a', 'X', '1']], [['Fevereiro', '', ''], cab, ['a', 'X', '2']]]).filter((r) => !r.length)).toHaveLength(2));
+  it('ano sozinho no alto da página não é número de página', () => expect(unirPaginas([[['2023'], cab, ['a', 'X', '1']], [['2024'], cab, ['a', 'X', '2']]])).toContainEqual(['2024']));
 });

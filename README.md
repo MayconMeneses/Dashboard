@@ -51,7 +51,8 @@ Este repositório também guarda o **Painel de triatomíneos – Croatá/CE**, p
 - **Regras de significado dos dados:** exame não informado nunca vira negativo; "sem dado" é diferente de zero; duplicatas detectadas por atributos e distância.
 - **Segurança:** senhas com scrypt, cookie HttpOnly, proteção CSRF, bloqueio por tentativas, CSP, perfis (admin/analista/leitor), trilha de auditoria e remoção de campos restritos nas exportações.
 - **Mesmo código no servidor e no HTML compartilhável:** o painel pode ser exportado como um único arquivo `.html`, com testes de paridade entre as duas versões.
-- **Dashboard Universal:** detecção de tipos de coluna, escolha automática de gráficos, comparativos, alertas de qualidade, filtro por clique, leitura de planilhas de formulário com vários quadros e correção manual de tipos.
+- **Dashboard Universal:** detecção de tipos de coluna, escolha automática de gráficos, comparativos, alertas de qualidade, filtro por clique, leitura de planilhas de formulário com vários quadros e correção manual de tipos. O título de cada gráfico diz a conclusão, e o relatório sai com capa e resumo.
+- **Leitura de documentos por regras (sem IA generativa):** moeda e porcentagem das células do Excel, meses e anos em colunas, linhas de total, tabelas de PDF que passam de uma página para outra. Uma bateria de documentos fictícios com gabarito (`universal/test/bateria`) protege essas regras contra regressão; ela não garante acerto em qualquer documento.
 - **Distribuição:** programa Electron e instalador leve (NSIS) para Windows, com atualização automática do painel conferida por SHA-256.
 - **Qualidade:** mais de 140 testes automatizados (Vitest), ESLint, TypeScript em modo estrito e integração contínua (GitHub Actions) em Ubuntu e Windows.
 

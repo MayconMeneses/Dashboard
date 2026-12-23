@@ -41,12 +41,13 @@ interface Gabarito {
 }
 
 const PASTA = join(import.meta.dirname, 'bateria');
-const G = JSON.parse(readFileSync(join(PASTA, 'gabarito.json'), 'utf8')) as Record<string, Gabarito>;
+const gab = (f: string) => JSON.parse(readFileSync(join(PASTA, f), 'utf8')) as Record<string, Gabarito>;
+const G = { ...gab('gabarito.json'), ...gab('gabarito_formatos.json') };
 const colunasDe = (s: ChartSpec) => [s.x, s.y, s.seriesBy, s.stack, s.ratio?.num, s.ratio?.den, s.part?.whole, s.part?.part, ...(s.series ?? []), ...(s.lineSeries ?? []), ...(s.indicators ?? [])].filter((c): c is string => !!c);
 
 async function analisar(nome: string) {
   const arq = G[nome]!.arquivo ?? `${nome}.csv`;
-  const ds = await parseFile(arq, new Uint8Array(readFileSync(join(PASTA, 'arquivos', arq))));
+  const ds = await parseFile(arq, new Uint8Array(readFileSync(join(PASTA, 'arquivos', arq))), arq.endsWith('.pdf') ? { pdfjs: (await import('pdfjs-dist/legacy/build/pdf.mjs')) as unknown as NonNullable<Parameters<typeof parseFile>[2]>['pdfjs'] } : {});
   Object.assign(locale, { dateOrder: inferLocale(ds.tables).dateOrder, numbers: inferLocale(ds.tables).numbers }); // como a tela de importação faz
   const t = ds.tables[0]!;
   const prof = profileTable(t);

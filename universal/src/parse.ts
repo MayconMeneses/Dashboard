@@ -1,3 +1,4 @@
+import { aplicarFormatos } from './xlsxFormatos.js';
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8 } from 'fflate';
 import Papa from 'papaparse';
@@ -372,6 +373,7 @@ export async function parseFile(fileName: string, bytes: Uint8Array, opts: Parse
       const blob = new Blob([bytes as BlobPart]);
       conferirTamanhosDeclarados(bytes, 60 * 1024 * 1024, 200 * 1024 * 1024); // uma parte gigante travaria a leitura por minutos
       const sheets = await readXlsx(blob);
+      aplicarFormatos(bytes, sheets as unknown as { sheet: string; data: unknown[][] }[]);
       tables = sheets.flatMap((sh) => toTables(sh.sheet, sh.data as unknown as unknown[][]));
       break;
     }

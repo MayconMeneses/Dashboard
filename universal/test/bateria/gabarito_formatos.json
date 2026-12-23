@@ -1,0 +1,379 @@
+{
+ "contas_a_pagar (xlsx)": {
+  "grupo": "ajuste",
+  "linhas": 140,
+  "tempo": [
+   "Vencimento"
+  ],
+  "categorias": [
+   "Fornecedor",
+   "Categoria"
+  ],
+  "soma": [
+   "Valor pago"
+  ],
+  "unidades": {
+   "Valor pago": "R$"
+  },
+  "devem": [
+   {
+    "x": "Vencimento",
+    "y": "Valor pago"
+   },
+   {
+    "x": "Categoria"
+   },
+   {
+    "x": "Fornecedor"
+   }
+  ],
+  "indicadores": {
+   "Total de Valor pago": 158700.97
+  },
+  "arquivo": "contas_a_pagar.xlsx"
+ },
+ "dre (xlsx)": {
+  "grupo": "prova",
+  "linhas": 8,
+  "tempo": [
+   "Mês"
+  ],
+  "unidades": {
+   "Custos": "R$",
+   "Despesas": "R$"
+  },
+  "devem": [
+   {
+    "x|y": "Lucro líquido"
+   },
+   {
+    "x|y": "Receita bruta"
+   }
+  ],
+  "titulos": [
+   [
+    "Receita bruta",
+    "43,8%"
+   ]
+  ],
+  "arquivo": "dre.xlsx"
+ },
+ "meses_em_colunas (xlsx)": {
+  "grupo": "ajuste",
+  "evolucao_mensal": [
+   900,
+   920,
+   940,
+   960,
+   980,
+   1000,
+   1020,
+   1040,
+   1060,
+   1080,
+   1100,
+   1120
+  ],
+  "total": 12120,
+  "arquivo": "meses_em_colunas.xlsx"
+ },
+ "folha (xlsx)": {
+  "grupo": "ajuste",
+  "linhas": 90,
+  "tempo": [
+   "admissao"
+  ],
+  "ids": [
+   "matricula"
+  ],
+  "categorias": [
+   "setor",
+   "cargo"
+  ],
+  "soma": [
+   "salario",
+   "horas_extras"
+  ],
+  "unidades": {
+   "salario": "R$",
+   "horas_extras": null
+  },
+  "devem": [
+   {
+    "x": "setor"
+   },
+   {
+    "x": "cargo"
+   },
+   {
+    "y": "salario"
+   }
+  ],
+  "indicadores": {
+   "Total de Salario": 299850
+  },
+  "apelidos": {
+   "Total de Salario": "Total de Salário"
+  },
+  "arquivo": "folha.xlsx"
+ },
+ "estoque (xlsx)": {
+  "grupo": "ajuste",
+  "linhas": 48,
+  "ids": [
+   "codigo"
+  ],
+  "categorias": [
+   "categoria"
+  ],
+  "media": [
+   "preco_unitario"
+  ],
+  "soma": [
+   "estoque",
+   "valor_total"
+  ],
+  "unidades": {
+   "preco_unitario": "R$",
+   "valor_total": "R$",
+   "estoque": null
+  },
+  "devem": [
+   {
+    "x": "categoria"
+   },
+   {
+    "y": "valor_total"
+   }
+  ],
+  "indicadores": {
+   "Total de Valor total": 156655.0,
+   "Total de Estoque": 2104
+  },
+  "arquivo": "estoque.xlsx"
+ },
+ "municipios (xlsx)": {
+  "grupo": "prova",
+  "linhas": 24,
+  "ids": [
+   "cod_ibge"
+  ],
+  "soma": [
+   "populacao",
+   "casos"
+  ],
+  "media": [
+   "incidencia_100mil",
+   "cobertura_vacinal"
+  ],
+  "unidades": {
+   "cobertura_vacinal": "%",
+   "casos": null
+  },
+  "devem": [
+   {
+    "x|y": "populacao"
+   },
+   {
+    "x|y": "casos"
+   }
+  ],
+  "indicadores": {
+   "Total de Casos": 924
+  },
+  "arquivo": "municipios.xlsx"
+ },
+ "dre (pdf)": {
+  "grupo": "prova",
+  "linhas": 8,
+  "tempo": [
+   "Mês"
+  ],
+  "unidades": {
+   "Custos": "R$",
+   "Despesas": "R$"
+  },
+  "devem": [
+   {
+    "x|y": "Lucro líquido"
+   },
+   {
+    "x|y": "Receita bruta"
+   }
+  ],
+  "titulos": [
+   [
+    "Receita bruta",
+    "43,8%"
+   ]
+  ],
+  "arquivo": "dre.pdf"
+ },
+ "estoque (pdf)": {
+  "grupo": "ajuste",
+  "linhas": 48,
+  "ids": [
+   "codigo"
+  ],
+  "categorias": [
+   "categoria"
+  ],
+  "media": [
+   "preco_unitario"
+  ],
+  "soma": [
+   "estoque",
+   "valor_total"
+  ],
+  "unidades": {
+   "preco_unitario": "R$",
+   "valor_total": "R$",
+   "estoque": null
+  },
+  "devem": [
+   {
+    "x": "categoria"
+   },
+   {
+    "y": "valor_total"
+   }
+  ],
+  "indicadores": {
+   "Total de Valor total": 156655.0,
+   "Total de Estoque": 2104
+  },
+  "arquivo": "estoque.pdf"
+ },
+ "municipios (pdf)": {
+  "grupo": "prova",
+  "linhas": 24,
+  "ids": [
+   "cod_ibge"
+  ],
+  "soma": [
+   "populacao",
+   "casos"
+  ],
+  "media": [
+   "incidencia_100mil",
+   "cobertura_vacinal"
+  ],
+  "unidades": {
+   "cobertura_vacinal": "%",
+   "casos": null
+  },
+  "devem": [
+   {
+    "x|y": "populacao"
+   },
+   {
+    "x|y": "casos"
+   }
+  ],
+  "indicadores": {
+   "Total de Casos": 924
+  },
+  "arquivo": "municipios.pdf"
+ },
+ "dre (docx)": {
+  "grupo": "prova",
+  "linhas": 8,
+  "tempo": [
+   "Mês"
+  ],
+  "unidades": {
+   "Custos": "R$",
+   "Despesas": "R$"
+  },
+  "devem": [
+   {
+    "x|y": "Lucro líquido"
+   },
+   {
+    "x|y": "Receita bruta"
+   }
+  ],
+  "titulos": [
+   [
+    "Receita bruta",
+    "43,8%"
+   ]
+  ],
+  "arquivo": "dre.docx"
+ },
+ "estoque (docx)": {
+  "grupo": "ajuste",
+  "linhas": 48,
+  "ids": [
+   "codigo"
+  ],
+  "categorias": [
+   "categoria"
+  ],
+  "media": [
+   "preco_unitario"
+  ],
+  "soma": [
+   "estoque",
+   "valor_total"
+  ],
+  "unidades": {
+   "preco_unitario": "R$",
+   "valor_total": "R$",
+   "estoque": null
+  },
+  "devem": [
+   {
+    "x": "categoria"
+   },
+   {
+    "y": "valor_total"
+   }
+  ],
+  "indicadores": {
+   "Total de Valor total": 156655.0,
+   "Total de Estoque": 2104
+  },
+  "arquivo": "estoque.docx"
+ },
+ "folha (docx)": {
+  "grupo": "ajuste",
+  "linhas": 90,
+  "tempo": [
+   "admissao"
+  ],
+  "ids": [
+   "matricula"
+  ],
+  "categorias": [
+   "setor",
+   "cargo"
+  ],
+  "soma": [
+   "salario",
+   "horas_extras"
+  ],
+  "unidades": {
+   "salario": "R$",
+   "horas_extras": null
+  },
+  "devem": [
+   {
+    "x": "setor"
+   },
+   {
+    "x": "cargo"
+   },
+   {
+    "y": "salario"
+   }
+  ],
+  "indicadores": {
+   "Total de Salario": 299850
+  },
+  "apelidos": {
+   "Total de Salario": "Total de Salário"
+  },
+  "arquivo": "folha.docx"
+ }
+}
