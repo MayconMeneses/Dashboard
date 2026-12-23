@@ -1,4 +1,6 @@
 import type { Explicacao } from '../analytics/explicacao.js';
+import { fichas, type FichaColuna } from '../analytics/cobertura.js';
+import { profileTable } from '../profile.js';
 import type { Chart } from 'chart.js';
 import type L from 'leaflet';
 import { $, el } from '../app/dom.js';
@@ -9,6 +11,7 @@ import { currentMode } from '../design/theme.js';
 import type { LocaleInfo } from '../profile.js';
 import { applyTemplate, buildPdfDoc, describeState, formatBytes } from '../report.js';
 import type { ReportTemplate } from '../report.js';
+import { comPontos } from './mapaPontos.js';
 import { buildTerritory } from './territory.js';
 import { comEsqueleto } from '../app/esqueleto.js';
 import type { ReportChart, ReportModel } from '../report.js';
@@ -32,6 +35,8 @@ export interface ReportContext {
   loc: LocaleInfo | undefined;
   state: Parameters<typeof describeState>[0];
 }
+
+const barrasAltas = (c?: Chart) => c?.options.indexAxis === 'y' && (c.data.labels?.length ?? 0) > 12;
 
 /** Texto de cada cartão de gráfico + imagens em alta resolução, lidos da tela para montar o PDF. */
 export function collectChart(card: HTMLElement, charts: Chart[]): ReportChart {
@@ -63,10 +68,17 @@ export function collectChart(card: HTMLElement, charts: Chart[]): ReportChart {
       } catch {
         /* sem imagem */
       }
-      if (url) chart.images.push({ title: cv.closest('.small-cell')?.querySelector('.small-title')?.textContent ?? undefined, dataUrl: url });
+      if (url) chart.images.push({ title: cv.closest('.small-cell')?.querySelector('.small-title')?.textContent ?? undefined, dataUrl: url, alto: barrasAltas(inst) });
     }
   }
   return chart;
+}
+
+/** O que entra no relatório além dos gráficos: todas as colunas da tabela e um resumo das outras tabelas do arquivo. */
+export function coberturaDoRelatorio(ctx: ReportContext): { colunas: FichaColuna[]; outras: { titulo: string; linhas: number; colunas: FichaColuna[] }[] } {
+  const colunas = ctx.view.noCharts || ctx.view.tidy ? [] : fichas(ctx.view, ctx.kpiProf, ctx.specs);
+  const outras = ctx.dataset.tables.filter((x) => !(x === ctx.table || (x.name === ctx.table.name && x.title === ctx.table.title))).map((x) => ({ titulo: x.title ?? x.name, linhas: x.rows.length, colunas: x.noCharts ? [] : fichas(x, profileTable(x), []) }));
+  return { colunas, outras };
 }
 
 export function buildReportModel(ctx: ReportContext): ReportModel {
@@ -103,7 +115,8 @@ export function buildReportModel(ctx: ReportContext): ReportModel {
     records,
     adjustments: describeState(ctx.state),
     kpis: kpis(t, ctx.kpiProf).map((k) => [k.label, k.hint ? `${k.value} (${k.hint})` : k.value] as [string, string]),
-    charts: ([...document.querySelectorAll('#charts .chart:not([data-exemplo])')] as HTMLElement[]).map((c) => collectChart(c, ctx.charts)),
+    charts: ([...document.querySelectorAll('#charts .chart:not([data-exemplo])')] as HTMLElement[]).map((c) => comPontos(collectChart(c, ctx.charts), c, t, ctx.kpiProf)),
+    ...coberturaDoRelatorio(ctx),
     criteria,
     limits,
     reproduce: `Abra o mesmo arquivo no Dashboard Universal ${__APP_VERSION__} com as mesmas opções de leitura e os mesmos ajustes listados na seção 1, ou use o HTML compartilhado gerado a partir desta análise. Este relatório descreve o estado do painel no momento da geração.`,
@@ -150,6 +163,7 @@ export function openPrintReport(ctx: ReportContext) {
   const alerts = qualityAlerts(full, ctx.prof, ctx.loc).map((a) => a.text);
   const limits = [...alerts, ...(info?.notes ?? [])];
 
+  const cob = coberturaDoRelatorio(ctx);
   root.replaceChildren(
     el('h1', {}, table.title ?? table.name),
     el('p', { className: 'muted' }, `Arquivo: ${dataset.fileName} · Relatório gerado em ${new Date().toLocaleString('pt-BR')} · Dashboard Universal ${__APP_VERSION__}`),
@@ -159,6 +173,8 @@ export function openPrintReport(ctx: ReportContext) {
     dl(kpis(t, ctx.kpiProf).map((k) => [k.label, k.hint ? `${k.value} (${k.hint})` : k.value] as [string, string])),
     el('h2', {}, '3. Gráficos'),
     gallery,
+    ...(cob.colunas.length ? [el('h3', {}, 'Todas as colunas do arquivo'), list(cob.colunas.map((c) => `${c.coluna} (${c.papel}): ${c.resumo} ${c.graficos.length ? `Aparece em: ${c.graficos.join('; ')}.` : `Sem gráfico. ${c.motivo}`}`))] : []),
+    ...cob.outras.flatMap((o) => [el('h3', {}, `Outra tabela: ${o.titulo} (${o.linhas} linhas)`), list(o.colunas.map((c) => `${c.coluna} (${c.papel}): ${c.resumo}`))]),
     el('h2', {}, '4. Critérios de cálculo'),
     list(criteria),
     el('h2', {}, '5. Limitações e avisos'),

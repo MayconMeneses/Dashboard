@@ -3,7 +3,8 @@ import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { detectarPares } from '../geo/pares.js';
 import { findRelations } from './quality.js';
 import { aggFor, explainColumns, semanticProfile } from './semantic.js';
-import { assinatura, colunasEquivalentes, complementos, escolherVariados, semRepeticao, variarFormas } from './curadoria.js';
+import { assinatura, colunasEquivalentes, complementos, emOrdem, escolherVariados, semRepeticao, variarFormas } from './curadoria.js';
+import { completar } from './cobertura.js';
 import { suggestTidy } from './tidy.js';
 
 /** Sugere gráficos conforme os tipos de coluna; `level` 1 = enxuto … 3 = completo. */
@@ -37,7 +38,7 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
     if (m && level >= 3) out.push({ id: id('line'), kind: 'line', x: d.name, y: m.name, agg: how(m.name).agg, title: `${m.name} por mês`, description: `${how(m.name).word} de “${m.name}” em cada mês.`, score: 60 });
   }
   cats.slice(0, level === 1 ? 2 : level === 2 ? 4 : 6).forEach((c, i) => {
-    out.push({ id: id('cat'), kind: 'pivot', style: 'hbar', x: c.name, agg: 'count', title: `Registros por ${c.name}`, description: `Quantos registros há para cada valor de “${c.name}” (até 25 valores mais frequentes).`, score: 85 - i * 5 });
+    out.push({ id: id('cat'), kind: 'pivot', style: 'hbar', x: c.name, agg: 'count', ...(c.period ? { period: true, keepOrder: true, chrono: true } : {}), title: `Registros por ${c.name}`, description: `Quantos registros há para cada valor de “${c.name}”${c.period ? ', em ordem de tempo' : ' (até 25 valores mais frequentes)'}.`, score: 85 - i * 5 });
   });
   for (const b of bools.slice(0, 2)) out.push({ id: id('bool'), kind: 'pivot', style: 'donut', x: b.name, agg: 'count', title: `${b.name}`, description: 'Distribuição Sim/Não.', score: 70 });
   if (labelCol) {
@@ -62,7 +63,9 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
     out.push({ id: id('hist'), kind: 'hist', x: m.name, title: `Distribuição de ${m.name}`, description: `Quantos registros caem em cada faixa de “${m.name}”.`, score: 75 - i * 5 });
   });
   const eq = colunasEquivalentes(t, prof);
-  const c0 = cats.find((c) => c.unique <= 25 && !eq.has(c.name));
+  // ano e mês têm gráfico de evolução próprio; com mais de 25 grupos (municípios, bairros) o gráfico mostra os maiores e diz quanto ficou de fora
+  const grupos = cats.filter((c) => !c.period && !eq.has(c.name));
+  const c0 = grupos.find((c) => c.unique <= 25) ?? grupos[0];
   if (c0 && nums[0] && level >= 2) out.push({ id: id('catnum'), kind: 'hbar', x: c0.name, y: nums[0].name, agg: how(nums[0].name).agg, title: `${nums[0].name} por ${c0.name}`, description: `${how(nums[0].name).word} de “${nums[0].name}” para cada valor de “${c0.name}”.`, score: 80 });
   // taxa (%) que sai de duas colunas: o gráfico por categoria usa a taxa geral (soma ÷ soma), não a média das taxas das linhas
   if (c0 && level >= 2) {
@@ -89,8 +92,9 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   const jaTem = new Set(final.map((s) => assinatura(s, eq)));
   const novos = level >= 2 && !labelCol ? complementos(t, prof, sem, nums, eq).filter((s) => !jaTem.has(assinatura(s, eq))) : [];
   const todos = semRepeticao([...final, ...novos], eq);
-  const escolhidos = labelCol ? todos.sort((a, b) => b.score - a.score).slice(0, limit) : variarFormas(escolherVariados(todos, limit, prof), prof);
-  return escolhidos.map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
+  const escolhidos = labelCol ? todos.sort((a, b) => b.score - a.score).slice(0, limit) : escolherVariados(todos, limit, prof);
+  const cobertos = completar(escolhidos, todos, t, prof, sem, eq, level === 1 ? 0 : level === 2 ? 12 : 30, labelCol?.name);
+  return (labelCol ? cobertos : variarFormas(emOrdem(cobertos, prof), prof)).map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
 }
 
 export function pearson(xs: number[], ys: number[]): number {

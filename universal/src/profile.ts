@@ -140,7 +140,11 @@ export function profileColumn(name: string, rows: Row[], geo?: Table['geo'], for
   // ano (2024) ou mês por extenso, todos distintos: é eixo de período, não medida
   const isYear = (type === 'integer' || type === 'category' || type === 'text') && /^(ano|anos|year|exerc[ií]cio)$/i.test(lname.trim()) && vals.every((v) => /^(19|20)\d{2}$/.test(String(v).trim()));
   const isMonth = (type === 'category' || type === 'text') && base.unique >= 3 && vals.every((v) => MONTH_NAMES.has(String(v).trim().toLowerCase().replace(/\.$/, '')));
-  if (isYear || isMonth) {
+  // mês, semana, trimestre… em número: é posição no calendário, não quantidade para somar
+  const LIMITE: [RegExp, number][] = [[/^(n[ºo°]?\.? ?(do )?)?(m[eê]s|month)$/i, 12], [/^(semana|sem\.?|se)( epidemiol[oó]gica| epid\.?)?$/i, 53], [/^trimestre$/i, 4], [/^bimestre$/i, 6], [/^semestre$/i, 2]];
+  const teto = LIMITE.find(([re]) => re.test(lname.trim()))?.[1];
+  const isCal = type === 'integer' && teto != null && nums.every((n) => n == null || (n >= 1 && n <= teto));
+  if (isYear || isMonth || isCal) {
     type = 'category';
     base.period = true;
   }

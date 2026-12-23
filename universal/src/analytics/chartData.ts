@@ -9,7 +9,21 @@ export interface SeriesData {
   values: number[];
   /** para empilhado */
   datasets?: { label: string; values: number[]; line?: boolean }[];
+  /** itens que não couberam no gráfico (mostra só os maiores): quantos são e quanto somam */
+  fora?: { n: number; soma: number };
 }
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+const posTempo = (v: string) => {
+  const m = MESES.indexOf(v.trim().toLowerCase().slice(0, 3));
+  return m >= 0 ? m : Number(v);
+};
+const faixa = (a: number, b: number) => (a === b ? fmtNum(a) : `${fmtNum(a)}–${fmtNum(b)}`);
+/** Corta nos maiores e guarda o que ficou de fora, para o “% do total” não ignorar o resto. */
+const cortar = (e: (readonly [string, number])[], max: number): SeriesData => {
+  const resto = e.slice(max);
+  return { labels: e.slice(0, max).map((x) => x[0]), values: e.slice(0, max).map((x) => x[1]), ...(resto.length ? { fora: { n: resto.length, soma: resto.reduce((a, x) => a + x[1], 0) } } : {}) };
+};
 
 export const monthKey = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 
@@ -156,7 +170,7 @@ export function chartData(t: Table, spec: ChartSpec): SeriesData {
       const passo = Math.max(1, Math.ceil((hi - lo + 1) / 12));
       const qtd = new Array<number>(Math.ceil((hi - lo + 1) / passo)).fill(0);
       for (const x of v) qtd[Math.floor((x - lo) / passo)]!++;
-      return { labels: qtd.map((_, i) => (passo === 1 ? fmtNum(lo + i) : `${fmtNum(lo + i * passo)}–${fmtNum(lo + (i + 1) * passo - 1)}`)), values: qtd };
+      return { labels: qtd.map((_, i) => (passo === 1 ? fmtNum(lo + i) : faixa(lo + i * passo, Math.min(hi, lo + (i + 1) * passo - 1)))), values: qtd };
     }
     const w = (hi - lo) / bins || 1;
     const counts = new Array<number>(bins).fill(0);
@@ -179,8 +193,8 @@ export function chartData(t: Table, spec: ChartSpec): SeriesData {
   }
   if (spec.x) {
     const m = agg(t.rows, get(spec.x), num(spec.y), how);
-    let e = [...m.entries()].map(([k, a]) => [k, finish(how, a)] as const);
-    if (!spec.keepOrder) e = e.sort((a, b) => b[1] - a[1]).slice(0, 15);
+    const e = [...m.entries()].map(([k, a]) => [k, finish(how, a)] as const);
+    if (!spec.keepOrder) return cortar(e.sort((a, b) => b[1] - a[1]), 15);
     return { labels: e.map((x) => x[0]), values: e.map((x) => x[1]) };
   }
   return { labels: [], values: [] };
@@ -210,6 +224,7 @@ export function pivotData(t: Table, spec: ChartSpec): SeriesData {
     const k = r[x];
     if (k != null && !xs.includes(String(k))) xs.push(String(k));
   }
+  if (spec.chrono) xs.sort((a, b) => posTempo(a) - posTempo(b));
   const seriesKeys: string[] = [];
   if (spec.seriesBy) for (const r of rows) {
     const k = r[spec.seriesBy];
@@ -227,8 +242,8 @@ export function pivotData(t: Table, spec: ChartSpec): SeriesData {
     return acc ? finish(how, acc) : Number.NaN;
   };
   if (!spec.seriesBy) {
-    let e = xs.map((k) => [k, sum((r) => String(r[x]) === k)] as const);
-    if (!spec.keepOrder) e = e.filter(([, v]) => !Number.isNaN(v)).sort((a, b) => b[1] - a[1]).slice(0, 25);
+    const e = xs.map((k) => [k, sum((r) => String(r[x]) === k)] as const);
+    if (!spec.keepOrder) return cortar(e.filter(([, v]) => !Number.isNaN(v)).sort((a, b) => b[1] - a[1]), 25);
     return { labels: e.map((a) => a[0]), values: e.map((a) => a[1]) };
   }
   const order = spec.keepOrder ? xs : [...xs].sort((a, b) => (sum((r) => String(r[x]) === b) || 0) - (sum((r) => String(r[x]) === a) || 0));

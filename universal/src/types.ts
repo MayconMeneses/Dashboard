@@ -110,6 +110,8 @@ export interface ChartSpec {
   stack?: string;
   /** mantém a ordem original das linhas (ex.: ciclos), em vez de ordenar por valor */
   keepOrder?: boolean;
+  /** põe anos e meses em ordem de tempo, mesmo que o arquivo os traga misturados */
+  chrono?: boolean;
   /** o eixo x é um período (ano, mês): linhas e variação fazem sentido */
   period?: boolean;
   /** kind 'multi': colunas por série e, por cima, linha(s) de percentual no eixo da direita */

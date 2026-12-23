@@ -1,5 +1,6 @@
 // Escolha profissional dos gráficos: cada um responde a uma pergunta, nenhum repete outro e todos se explicam.
 import { describe, expect, it } from 'vitest';
+import { fichas } from '../src/analytics/cobertura.js';
 import { assinatura, colunasEquivalentes, cramer, perguntaDe } from '../src/analytics/curadoria.js';
 import { explicar } from '../src/analytics/explicacao.js';
 import { escolherForma } from '../src/analytics/forma.js';
@@ -98,6 +99,57 @@ describe('regras de escolha', () => {
   });
 });
 
+describe('nada importante fica de fora', () => {
+  it.each(Object.keys(EXEMPLOS))('%s: no nível completo, toda coluna está em um gráfico ou tem o motivo dito', async (nome) => {
+    const { t, prof, specs } = await sugerir(nome, 3);
+    if (t.tidy) return;
+    for (const f of fichas(t, prof, specs)) {
+      expect(f.resumo, f.coluna).not.toBe('');
+      expect(f.graficos.length > 0 !== f.motivo.length > 0, f.coluna).toBe(true);
+      expect(f.motivo, `${nome}: ${f.coluna}`).not.toMatch(/Não coube/);
+    }
+  });
+  it('arquivo com 24 colunas: datas, medidas, categorias e sim/não entram; código, vazia, constante e texto livre dizem por quê', async () => {
+    const { t, prof, specs } = await sugerir('largo', 3);
+    const f = new Map(fichas(t, prof, specs).map((x) => [x.coluna, x]));
+    const sem = [...f.values()].filter((x) => !x.graficos.length).map((x) => x.coluna);
+    expect(sem).toEqual(['protocolo', 'vazia', 'cidade', 'obs']);
+    expect(f.get('obs')!.motivo).toMatch(/Texto livre/);
+    expect(f.get('vazia')!.motivo).toMatch(/vazia/);
+    expect(f.get('cidade')!.motivo).toMatch(/mesmo valor/);
+    expect(f.get('protocolo')!.motivo).toMatch(/Identifica/);
+  });
+  it('nível normal também amplia, sem passar de 21 gráficos', async () => {
+    const { t, prof, specs } = await sugerir('largo');
+    expect(specs.length).toBeLessThanOrEqual(21);
+    expect(fichas(t, prof, specs).filter((f) => f.graficos.length).length).toBeGreaterThanOrEqual(19);
+  });
+  it('ano e mês em número são tempo: não se somam e saem em ordem', async () => {
+    const { t, prof, specs } = await sugerir('casos');
+    expect(prof.filter((p) => p.period).map((p) => p.name)).toEqual(['ano', 'mes']);
+    const evo = specs.find((s) => s.id === 'evo:ano:casos')!;
+    const d = chartData(t, evo);
+    expect(d.labels).toEqual(['2022', '2023', '2024']);
+    expect(d.values.reduce((a, b) => a + b, 0)).toBe(prof.find((p) => p.name === 'casos')!.sum);
+    expect(specs.some((s) => s.x === 'municipio' && s.y === 'casos')).toBe(true);
+    expect(specs.some((s) => s.x === 'mes' && s.y === 'casos')).toBe(true);
+    expect(specs.some((s) => s.y === 'mes' || s.y === 'ano')).toBe(false);
+    expect(chartData(t, specs.find((s) => s.x === 'mes')!).labels).toEqual(['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12']);
+  });
+  it('gráfico cortado nos maiores conta o resto no total e avisa', async () => {
+    const { t } = await sugerir('largo');
+    const s: ChartSpec = { id: 'b', kind: 'pivot', style: 'hbar', x: 'bairro', agg: 'count', title: 'b', description: 'b', score: 1 };
+    const d = chartData(t, s);
+    const distintos = new Set(t.rows.map((r) => r.bairro)).size;
+    const limite = { ...s, kind: 'hbar' as const };
+    const e = chartData(t, limite);
+    expect(d.values.reduce((a, b) => a + b, 0) + (d.fora?.soma ?? 0)).toBe(150);
+    expect(e.labels.length + e.fora!.n).toBe(distintos);
+    expect(insightFor(limite, e)).toMatch(/total 150/);
+    expect(explicar(limite, t, 'hbar', e).leitura.join(' ')).toMatch(/Mostra os 15 maiores/);
+  });
+});
+
 describe('textos e faixas', () => {
   const t = (vs: (number | string)[]): Table => ({ name: 't', columns: ['v'], rows: vs.map((v) => ({ v })) });
   const hist: ChartSpec = { id: 'h', kind: 'hist', x: 'v', title: 't', description: 'd', score: 1 };
@@ -116,6 +168,7 @@ describe('textos e faixas', () => {
   it('Leste e Oeste não são erro de digitação; Tianguá e Tiangua são', () => {
     const c = (vs: string[]) => similarGroups(t([...vs, ...vs, ...vs]), profileTable(t([...vs, ...vs, ...vs])));
     expect(c(['Leste', 'Oeste'])).toEqual([]);
+    expect(c(['Bairro 2', 'Bairro 5', 'Bairro 12'])).toEqual([]);
     expect(c(['Tianguá', 'Tiangua'])).toHaveLength(1);
   });
   it('o total em dinheiro aparece nos indicadores mesmo não sendo a primeira medida', async () => {

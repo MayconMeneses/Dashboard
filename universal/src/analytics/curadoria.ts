@@ -118,10 +118,12 @@ export function complementos(t: Table, prof: ColProfile[], sem: Semantic[], nums
   const cats = prof.filter((p) => p.type === 'category' && p.unique >= 2 && p.unique < p.filled && !eq.has(p.name)).sort((a, b) => a.unique - b.unique);
   const principal = nums.find((m) => semDe(m.name)?.unit === 'currency') ?? nums[0];
   const data = prof.find((p) => p.type === 'date');
+  const periodos = prof.filter((p) => p.period && p.unique >= 3 && p.unique < p.filled);
   if (principal) {
     const agg = aggFor(semDe(principal.name));
     const conta = agg === 'mean' ? 'Média' : 'Soma';
     if (data) out.push({ id: `evo:${data.name}:${principal.name}`, kind: 'line', x: data.name, y: principal.name, agg, title: `${principal.name} por mês`, description: `${conta} de “${principal.name}” em cada mês.`, score: 88 });
+    else for (const periodo of periodos.slice(0, 2)) out.push({ id: `evo:${periodo.name}:${principal.name}`, kind: 'pivot', x: periodo.name, y: principal.name, agg, period: true, keepOrder: true, chrono: true, title: `${principal.name} por ${periodo.name}`, description: `${conta} de “${principal.name}” em cada valor de “${periodo.name}”, em ordem de tempo.`, score: 87 });
     const usada = cats.find((c) => c.unique <= 25)?.name;
     const outra = cats.find((c) => c.name !== usada && c.unique >= 3 && c.unique <= 25);
     if (outra && principal !== nums[0]) out.push({ id: `med:${outra.name}:${principal.name}`, kind: 'hbar', x: outra.name, y: principal.name, agg, title: `${principal.name} por ${outra.name}`, description: `${conta} de “${principal.name}” para cada valor de “${outra.name}”.`, score: 82 });
@@ -152,8 +154,13 @@ export function escolherVariados(specs: ChartSpec[], limite: number, prof: ColPr
   });
   const sel = new Set(primeiros.slice(0, limite));
   for (const s of porNota) if (sel.size < limite) sel.add(s);
+  return emOrdem(porNota.filter((s) => sel.has(s)), prof);
+}
+
+/** Ordem de leitura do painel: por pergunta e, dentro dela, do mais para o menos importante. */
+export function emOrdem(specs: ChartSpec[], prof: ColProfile[]): ChartSpec[] {
   const pos = (s: ChartSpec) => ORDEM.indexOf(perguntaDe(s, prof));
-  return porNota.filter((s) => sel.has(s)).sort((a, b) => pos(a) - pos(b) || b.score - a.score);
+  return [...specs].sort((a, b) => pos(a) - pos(b) || b.score - a.score);
 }
 
 /** Muitas roscas seguidas cansam e dificultam comparar: da terceira em diante a contagem vai em barras, que também servem. */

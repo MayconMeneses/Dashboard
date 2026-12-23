@@ -1,4 +1,5 @@
 import type { Content, TableCell, TDocumentDefinitions } from 'pdfmake/interfaces';
+import type { FichaColuna } from './analytics/cobertura.js';
 import type { Pergunta } from './analytics/curadoria.js';
 import { agrupar, maisVariados, principaisAchados } from './reports/resumo.js';
 import type { ColType } from './types.js';
@@ -56,7 +57,7 @@ export interface ReportChart {
   why?: string;
   howTo?: string;
   /** imagens dos gráficos (um ou vários, como nos gráficos pequenos) */
-  images: { title?: string; dataUrl: string }[];
+  images: { title?: string; dataUrl: string; alto?: boolean }[];
   heat?: { rows: string[]; cols: string[]; cells: (number | null)[][]; min: number; max: number };
   note?: string;
 }
@@ -70,6 +71,10 @@ export interface ReportModel {
   adjustments: string[];
   kpis: [string, string][];
   charts: ReportChart[];
+  /** todas as colunas da tabela, com ou sem gráfico */
+  colunas?: FichaColuna[];
+  /** as outras tabelas do mesmo arquivo, que não estão nos gráficos */
+  outras?: { titulo: string; linhas: number; colunas: FichaColuna[] }[];
   criteria: string[];
   limits: string[];
   reproduce: string;
@@ -143,7 +148,7 @@ function chartBlock(c: ReportChart): Content {
     stack.push({ table: { headerRows: 1, widths: ['auto', ...h.cols.map(() => '*')], body: [head, ...body] }, layout: { hLineColor: () => '#ffffff', vLineColor: () => '#ffffff' }, margin: [0, 2, 0, 2] });
     stack.push({ text: '— = sem dado (não é zero). Cor mais escura = valor maior.', fontSize: 8, color: COLORS.muted });
   } else if (c.images.length === 1) {
-    stack.push({ image: c.images[0]!.dataUrl, fit: [515, 200], margin: [0, 2, 0, 2] });
+    stack.push({ image: c.images[0]!.dataUrl, fit: [515, c.images[0]!.alto ? 290 : 168], margin: [0, 2, 0, 2] });
   } else if (c.images.length > 1) {
     for (let i = 0; i < c.images.length; i += 3) {
       const row = c.images.slice(i, i + 3);
@@ -156,6 +161,22 @@ function chartBlock(c: ReportChart): Content {
   }
   if (c.note) stack.push({ text: pdfText(c.note), italics: true, color: COLORS.muted, fontSize: 8.5 });
   return { stack, unbreakable: c.images.length > 0 || !!c.heat, margin: [0, 0, 0, 10] };
+}
+
+function tabelaColunas(cols: FichaColuna[], onde: boolean): Content {
+  const cel = (text: string, bold = false): TableCell => ({ text: pdfText(text), fontSize: 8, ...(bold ? { bold } : {}) });
+  const cab = (text: string): TableCell => ({ text, bold: true, fillColor: COLORS.head, fontSize: 8 });
+  return {
+    table: {
+      headerRows: 1,
+      dontBreakRows: true,
+      keepWithHeaderRows: 1,
+      widths: onde ? [95, 62, '*', 160] : [120, 70, '*'],
+      body: [['Coluna', 'O que é', 'Resumo', ...(onde ? ['Onde aparece'] : [])].map(cab), ...cols.map((c) => [cel(c.coluna, true), cel(c.papel), cel(c.resumo), ...(onde ? [cel(c.graficos.length ? `${c.graficos.slice(0, 3).join('; ')}${c.graficos.length > 3 ? ` e mais ${c.graficos.length - 3}` : ''}` : `Sem gráfico. ${c.motivo}`)] : [])])],
+    },
+    layout: 'lightHorizontalLines',
+    margin: [0, 0, 0, 6],
+  };
 }
 
 /** Monta a definição do documento PDF (pdfmake) a partir do modelo do relatório. */
@@ -177,6 +198,18 @@ export function buildPdfDoc(m: ReportModel): TDocumentDefinitions {
       // o título do grupo nunca fica sozinho no fim da página
       return [{ stack: [...cabeca, primeiro!], unbreakable: true }, ...resto];
     }),
+    ...(m.colunas?.length ? [
+      // tabela curta fica inteira na página; a longa começa em página nova, para o cabeçalho não ficar sozinho
+      { unbreakable: m.colunas.length <= 12, ...(m.colunas.length > 12 ? { pageBreak: 'before' as const } : {}), stack: [
+      { text: `3.${grupos.length + 1} Todas as colunas do arquivo`, style: 'grupo' } as Content,
+      { text: 'Resumo de cada coluna e onde ela aparece. As que não têm gráfico trazem o motivo.', color: COLORS.muted, margin: [0, 0, 0, 4] as [number, number, number, number] } as Content,
+      tabelaColunas(m.colunas, true)] } as Content,
+    ] : []),
+    ...(m.outras?.length ? [
+      { text: `3.${grupos.length + (m.colunas?.length ? 2 : 1)} Outras tabelas do mesmo arquivo`, style: 'grupo' } as Content,
+      { text: 'Não estão nos gráficos acima. Para analisar uma delas, escolha a tabela no seletor do painel e gere o relatório de novo.', color: COLORS.muted, margin: [0, 0, 0, 4] as [number, number, number, number] } as Content,
+      ...m.outras.flatMap((o): Content[] => [{ unbreakable: o.colunas.length <= 12, stack: [{ text: pdfText(`${o.titulo} (${o.linhas} linhas)`), style: 'h3' }, ...(o.colunas.length ? [tabelaColunas(o.colunas, false)] : [])] }]),
+    ] : []),
     { text: '4. Critérios de cálculo', style: 'h2' },
     bullets(m.criteria),
     { text: '5. Limitações e avisos', style: 'h2' },

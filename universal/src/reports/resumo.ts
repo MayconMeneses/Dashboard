@@ -28,7 +28,7 @@ export function maisVariados<T extends Item>(charts: T[], limite: number): T[] {
 
 /** Principais achados: o destaque do primeiro gráfico de cada pergunta, com o aviso de qualidade quando houver. */
 export function principaisAchados(m: { charts: Item[]; limits: string[] }): string[] {
-  const out = agrupar(m.charts).map((g) => g.charts.find((c) => c.insight && !/^O valor foi o mesmo/.test(c.insight)) ?? g.charts.find((c) => c.insight)).filter((c): c is Item => !!c).slice(0, 7).map((c) => `${c.title}: ${c.insight}`);
+  const out = agrupar(m.charts).map((g) => g.charts.find((c) => c.insight && !/^(O valor foi o mesmo|Todos têm o mesmo|Cada eixo)/.test(c.insight)) ?? g.charts.find((c) => c.insight && !c.insight.startsWith('Cada eixo'))).filter((c): c is Item => !!c).slice(0, 7).map((c) => `${c.title}: ${c.insight}`);
   if (m.limits.length) out.push(`Antes de decidir com base nestes números, leia as ${m.limits.length} observações da seção 5 (limitações e avisos).`.replace('as 1 observações', 'a observação'));
   return out;
 }

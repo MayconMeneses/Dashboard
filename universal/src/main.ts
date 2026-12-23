@@ -11,6 +11,7 @@ import { acceptAttr } from './formats.js';
 import { printCharts, setChartMode } from './design/chartTheme.js';
 import { PALETTE } from './design/palette.js';
 import { $, download, el } from './app/dom.js';
+import { mostrarCobertura } from './app/cobertura.js';
 import { columnInfo, filterNote } from './app/colsInfo.js';
 import { filtrarPorRotulo } from './app/filtro.js';
 import { filtrarPorTexto } from './app/busca.js';
@@ -247,6 +248,9 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     datasets = [{ label: spec.y ?? 'Registros', data: base.values.map((v) => (Number.isNaN(v) ? null : v)), backgroundColor: donut ? labels.map((_, i) => colorOf(i)) : shape === 'area' ? PALETTE[0] + '55' : PALETTE[0], borderColor: donut ? '#ffffff' : PALETTE[0], tension: 0.25, fill: shape === 'area', barThickness: horizontal ? 14 : undefined, spanGaps: false }];
   }
   if (rate) datasets.push({ type: 'line', label: rate.name, data: rate.values.map((v) => (Number.isNaN(v) ? null : v)), yAxisID: 'y1', borderColor: '#D55E00', backgroundColor: '#D55E00', borderWidth: 3, pointRadius: 4, tension: 0.2, spanGaps: false, order: -1 });
+  // até 25 itens todos os nomes aparecem; barras deitadas ganham altura para isso
+  const nomes = !isLine && labels.length <= 25 ? { autoSkip: false } : {};
+  if (horizontal && labels.length > 12) canvas.parentElement!.style.height = `${labels.length * 20 + 40}px`;
   const type = radar ? 'radar' : isLine ? 'line' : donut ? 'doughnut' : 'bar';
   const fmt = (v: number, pct: boolean) => (pct ? `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(v)}%` : new Intl.NumberFormat('pt-BR').format(v));
   charts.push(
@@ -282,7 +286,7 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
             },
           },
         },
-        scales: donut || radar ? (radar ? { r: { beginAtZero: true } } : {}) : { x: { stacked, ...(horizontal ? { beginAtZero: true } : {}) }, y: { stacked, beginAtZero: true, ...(percent ? { max: 100, ticks: { callback: (v: string | number) => `${v}%` } } : {}) }, ...(rate || pareto || overlay ? { y1: { position: 'right', min: 0, ...(overlay ? {} : { max: 100 }), grid: { drawOnChartArea: false }, ticks: { callback: (v: string | number) => `${v}%` }, title: { display: true, text: pareto ? '% acumulado' : overlay ? overlay.label : 'Positividade (%)' } } } : {}) },
+        scales: donut || radar ? (radar ? { r: { beginAtZero: true } } : {}) : { x: { stacked, ...(horizontal ? { beginAtZero: true } : { ticks: nomes }) }, y: { stacked, beginAtZero: true, ...(horizontal ? { ticks: nomes } : {}), ...(percent ? { max: 100, ticks: { callback: (v: string | number) => `${v}%` } } : {}) }, ...(rate || pareto || overlay ? { y1: { position: 'right', min: 0, ...(overlay ? {} : { max: 100 }), grid: { drawOnChartArea: false }, ticks: { callback: (v: string | number) => `${v}%` }, title: { display: true, text: pareto ? '% acumulado' : overlay ? overlay.label : 'Positividade (%)' } } } : {}) },
       },
     }),
   );
@@ -348,6 +352,7 @@ function render() {
   renderTools();
   const specs = suggestCharts(full, prof, Number(($('level') as HTMLSelectElement).value)).filter((s) => !removed.has(s.id));
   lastSpecs = specs;
+  mostrarCobertura(full, prof, specs, dataset, table);
   $('charts').replaceChildren(...(full.noCharts ? [el('div', { className: 'card' }, el('p', {}, 'Sem gráficos: este documento não tem tabelas com colunas alinhadas, só texto. O texto extraído está na tabela abaixo; para gráficos, use o arquivo original em Excel ou CSV.'))] : [...aplicarOrdem(specs, chartOrder).map((s) => comId(drawChart(s, t), s.id)), ...[explorerCard(full, prof, forced, (s) => drawChart(s, t), render)].filter((c): c is HTMLElement => c != null)]));
   tornarReordenavel($('charts'), (nova) => ((chartOrder = nova), render()));
   renderTable();

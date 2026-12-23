@@ -64,7 +64,7 @@ export function semanticOf(p: ColProfile, t: Table, forced: Record<string, ColTy
   } else if (p.type === 'date' || p.period) {
     out.role = 'time';
     if (p.period) out.period = true;
-    say(p.period ? 'Sequência de períodos (ano ou mês): serve de eixo de tempo.' : 'Datas: serve de eixo de tempo.');
+    say(p.period ? 'Sequência de períodos (ano, mês, semana…): serve de eixo de tempo.' : 'Datas: serve de eixo de tempo.');
   } else if (p.type === 'boolean') {
     out.role = 'flag';
     say('Dois valores (sim/não): vira proporção, não soma.');

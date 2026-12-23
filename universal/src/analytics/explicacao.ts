@@ -4,7 +4,7 @@ import type { SeriesData } from './chartData.js';
 import { perguntaDe, type Pergunta } from './curadoria.js';
 import { br } from './format.js';
 import { somavel } from './forma.js';
-import { mesBr } from './insights.js';
+import { mesBr, rotulo } from './insights.js';
 
 /** O que o gráfico responde e o que os números dele dizem. Só fatos calculados: nada de causa nem opinião. */
 export interface Explicacao {
@@ -34,7 +34,10 @@ function perguntaTexto(s: ChartSpec, grupo: Pergunta, d?: SeriesData): string {
   if (s.kind === 'change') return `Quais indicadores mais cresceram e mais caíram do primeiro ao último ${x}?`;
   if (s.kind === 'profile') return `O perfil dos indicadores é parecido em todos os valores de ${x}?`;
   if (s.kind === 'part' && s.part) return s.part.all ? `Quanto de “${s.part.whole}” é “${s.part.part}” em cada ${x}?` : `De todo “${s.part.whole}”, quanto é “${s.part.part}”?`;
-  if (s.kind === 'multi') return `Como ${(s.series ?? []).map((c) => `“${c}”`).join(', ')} se comparam em cada ${x}?`;
+  if (s.kind === 'multi') {
+    const cols = (s.series ?? []).map((c) => `“${c}”`);
+    return cols.length === 1 ? `Quanto vale ${cols[0]} em cada ${x}?` : `Como ${cols.slice(0, -1).join(', ')} e ${cols[cols.length - 1]} se comparam em cada ${x}?`;
+  }
   if (grupo === 'evolucao') return `Como ${medida(s)} mudou ao longo do tempo${d?.datasets && s.seriesBy ? `, para cada “${s.seriesBy}”` : ''}?`;
   if (grupo === 'cruzamento') return `O perfil de “${s.seriesBy}” muda conforme ${x}?`;
   if (grupo === 'composicao') return `Como os registros se dividem entre os valores de ${x}?`;
@@ -42,7 +45,7 @@ function perguntaTexto(s: ChartSpec, grupo: Pergunta, d?: SeriesData): string {
 }
 
 function lerEvolucao(d: SeriesData, s: ChartSpec): string[] {
-  const pts = d.values.map((v, i) => ({ v, l: mesBr(d.labels[i]!) })).filter((p) => ok(p.v));
+  const pts = d.values.map((v, i) => ({ v, l: rotulo(s, d.labels[i]!) })).filter((p) => ok(p.v));
   if (pts.length < 3) return [];
   let salto = { dif: 0, de: '', para: '' };
   for (let i = 1; i < pts.length; i++) {
@@ -63,11 +66,11 @@ function lerItens(d: SeriesData, s: ChartSpec, forma: string): string[] {
   const a = it[0]!;
   const z = it[it.length - 1]!;
   if (!somavel(s)) return [`A diferença entre “${a.l}” e “${z.l}” é de ${br(a.v - z.v)}.`];
-  const total = soma(it.map((p) => p.v));
+  const total = soma(it.map((p) => p.v)) + (d.fora?.soma ?? 0);
   if (total <= 0 || z.v < 0) return [];
   if (forma === 'donut' || it.length <= 4) return [`Divisão do total: ${it.map((p) => `${p.l} ${pct((p.v / total) * 100)}`).join('; ')}.`];
   const tres = (soma(it.slice(0, 3).map((p) => p.v)) / total) * 100;
-  const igual = (3 / it.length) * 100;
+  const igual = (3 / (it.length + (d.fora?.n ?? 0))) * 100;
   const out = [`Os 3 primeiros (${it.slice(0, 3).map((p) => p.l).join(', ')}) somam ${pct(tres)} do total; se tudo fosse igual, seriam ${pct(igual)}.`];
   if (z.v > 0) out.push(a.v / z.v >= 2 ? `“${a.l}” tem ${br(Math.round((a.v / z.v) * 10) / 10)} vezes o valor de “${z.l}”.` : a.v / z.v >= 1.1 ? `“${a.l}” tem ${pct((a.v / z.v - 1) * 100)} a mais que “${z.l}”.` : 'Os valores são quase iguais entre si: não há um grupo que se destaque.');
   return out;
@@ -135,6 +138,8 @@ export const POR_QUE: Record<string, string> = {
   multi: 'São várias medidas dos mesmos itens: colunas lado a lado mostram as diferenças dentro de cada item.',
   hist: 'É uma medida com muitos valores diferentes: agrupar em faixas mostra onde eles se concentram.',
   scatter: 'São duas medidas do mesmo registro: um ponto por registro mostra se elas andam juntas, o que barras não mostrariam.',
+  donut: 'São poucas partes de um mesmo total: a rosca mostra de relance quanto cada uma representa.',
+  radar: 'São vários indicadores dos mesmos períodos: o radar junta todos num desenho só e mostra o perfil de cada período.',
   map: 'O arquivo tem coordenadas: só o mapa mostra a posição e a proximidade entre os registros.',
 };
 
@@ -159,5 +164,6 @@ export function explicar(s: ChartSpec, t: Table, forma: string, d?: SeriesData):
     else leitura = grupo === 'evolucao' ? lerEvolucao(d, s) : lerItens(d, s, forma);
   }
   const cuidado = somavel(s) ? CUIDADO[grupo] : grupo === 'ranking' ? 'A média resume muitos valores num só: dois grupos com a mesma média podem ser bem diferentes por dentro.' : CUIDADO[grupo];
+  if (d?.fora) leitura.push(`Mostra os ${d.labels.length} maiores; ${d.fora.n === 1 ? 'mais 1 valor fica' : `outros ${br(d.fora.n)} valores ficam`} fora do desenho${somavel(s) ? ` e ${d.fora.n === 1 ? 'soma' : 'somam'} ${br(d.fora.soma)}` : ''}.`);
   return { grupo, pergunta: perguntaTexto(s, grupo, d), leitura, cuidado };
 }

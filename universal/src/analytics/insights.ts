@@ -10,9 +10,12 @@ export function mesBr(label: string): string {
   return m ? `${MESES[Number(m[2]) - 1]}/${m[1]}` : label;
 }
 
+/** Rótulo para usar em frase: mês por extenso e, em calendário numérico, com o nome da coluna (“mes 12”, e não só “12”). */
+export const rotulo = (spec: ChartSpec, l: string): string => (spec.period && /^\d{1,2}$/.test(l) ? `${spec.x} ${l}` : mesBr(l));
+
 /** Frase de destaque calculada a partir dos próprios dados do gráfico. */
 export function insightFor(spec: ChartSpec, dados: SeriesData): string {
-  const d: SeriesData = { ...dados, labels: dados.labels.map(mesBr) };
+  const d: SeriesData = { ...dados, labels: dados.labels.map((l) => rotulo(spec, l)) };
   if (spec.kind === 'change' && d.values.length) {
     const hi = d.values[0]!;
     const lo = d.values[d.values.length - 1]!;
@@ -30,7 +33,7 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   }
   const valid = (a: number[]) => a.map((v, i) => [v, i] as const).filter(([v]) => !Number.isNaN(v));
   const nanCount = d.datasets ? d.datasets.reduce((a, s) => a + s.values.filter((v) => Number.isNaN(v)).length, 0) : d.values.filter((v) => Number.isNaN(v)).length;
-  const gap = nanCount ? ` Há ${nanCount} ponto(s) sem dado, que não foram tratados como zero.` : '';
+  const gap = nanCount && spec.agg === 'count' ? ` ${nanCount} combinação(ões) não têm nenhum registro.` : nanCount ? ` Há ${nanCount} ponto(s) sem dado, que não foram tratados como zero.` : '';
   if (d.datasets && spec.period && d.labels.length >= 2) {
     const ch = d.datasets.map((s) => {
       const pts = valid(s.values);
@@ -53,7 +56,7 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   const v = valid(d.values);
   if (!v.length) return 'Sem valores para este gráfico.';
   const sorted = [...v].sort((a, b) => b[0] - a[0]);
-  const total = v.reduce((a, [x]) => a + x, 0);
+  const total = v.reduce((a, [x]) => a + x, 0) + (d.fora?.soma ?? 0);
   const top = sorted[0]!;
   const low = sorted[sorted.length - 1]!;
   if (spec.kind === 'hist') return `Mais comum: ${d.labels[top[1]]} (${br(top[0])} registros, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}).`;
@@ -67,6 +70,7 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   // média não se soma: “% do total” só faz sentido para soma e contagem
   const nome = spec.agg === 'ratio' ? 'taxa geral' : spec.agg === 'mean' ? 'média' : spec.agg === 'median' ? 'mediana' : spec.agg === 'min' ? 'mínimo' : spec.agg === 'max' ? 'máximo' : '';
   if (nome) return `Maior ${nome}: ${d.labels[top[1]]} (${br(top[0])}); menor: ${d.labels[low[1]]} (${br(low[0])}).${gap}`;
+  if (v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor: ${br(top[0])} (${br((top[0] / (total || 1)) * 100)}% do total ${br(total)} cada um).${gap}`;
   return `Maior: ${d.labels[top[1]]} (${br(top[0])}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}); menor: ${d.labels[low[1]]} (${br(low[0])}).${gap}`;
 }
 
