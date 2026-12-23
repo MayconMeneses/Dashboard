@@ -76,7 +76,7 @@ function lerItens(d: SeriesData, s: ChartSpec, forma: string): string[] {
   if (it.length < 2 || it[0]!.v === it[it.length - 1]!.v) return [];
   const a = it[0]!;
   const z = it[it.length - 1]!;
-  if (!somavel(s)) return [`A diferença entre “${a.l}” e “${z.l}” é de ${valorDe(s)(a.v - z.v)}.`];
+  if (!somavel(s)) return [`A diferença entre “${a.l}” e “${z.l}” é de ${s.unit === '%' ? `${br(a.v - z.v)} pontos percentuais` : valorDe(s)(a.v - z.v)}.`];
   const total = soma(it.map((p) => p.v)) + (d.fora?.soma ?? 0);
   if (total <= 0 || z.v < 0) return [];
   if (forma === 'donut' || it.length <= 4) return [`Divisão do total: ${it.map((p) => `${p.l} ${pct((p.v / total) * 100)}`).join('; ')}.`];

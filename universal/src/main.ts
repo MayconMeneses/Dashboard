@@ -28,6 +28,7 @@ import { initPainel, renderPainel } from './app/painelFiltros.js';
 import { initBusca, renderChips, renderPeriodo, syncBusca } from './app/topo.js';
 import { cellText, TYPE_NAMES } from './app/format.js';
 import { escolherForma } from './analytics/forma.js';
+import { mesesParciais } from './analytics/conclusao.js';
 import { mesBr } from './analytics/insights.js';
 import { explicar, POR_QUE } from './analytics/explicacao.js';
 import { explicarCartao } from './app/explicaCartao.js';
@@ -220,7 +221,7 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     card.append(el('p', { className: 'rate-pick' }, 'Tipo de gráfico: ', sel));
   }
   if (periodPick) card.append(periodPick);
-  const insight = insightFor(spec, d) + (rate ? ' ' + rateInsight(rate) : '');
+  const insight = insightFor(spec, d, mesesParciais(spec, t)) + (rate ? ' ' + rateInsight(rate) : '');
   card.append(el('p', { className: 'insight' }, el('b', {}, 'Destaque: '), insight));
   const leitura = { porQue: why || POR_QUE[shape] || 'Escolhido pelo tipo dos dados.', comoLer: HOWTO_SHAPE[shape] ?? spec.howTo ?? HOW_TO[spec.kind] ?? '' };
   card.append(el('details', { className: 'howto' }, el('summary', {}, 'Sobre este gráfico'), el('p', {}, el('b', {}, 'Por que: '), leitura.porQue), ...(spec.reasons?.length ? [el('ul', {}, ...spec.reasons.map((r) => el('li', {}, r)))] : [])));

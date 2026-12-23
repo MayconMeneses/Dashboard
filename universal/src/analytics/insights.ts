@@ -24,7 +24,7 @@ export function quem(labels: string[], v: (readonly [number, number])[], x: numb
 }
 
 /** Frase de destaque calculada a partir dos próprios dados do gráfico. */
-export function insightFor(spec: ChartSpec, dados: SeriesData): string {
+export function insightFor(spec: ChartSpec, dados: SeriesData, parcial = { inicio: false, fim: false }): string {
   const vl = valorDe(spec);
   const d: SeriesData = { ...dados, labels: dados.labels.map((l) => rotulo(spec, l)) };
   if (spec.kind === 'change' && d.values.length) {
@@ -76,11 +76,12 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   const [base, empateMenor] = quem(d.labels, v, low[0]);
   const cada = empate ? ' cada' : '';
   if (spec.kind === 'hist') return `Mais comum: ${topo}${empate ? ', empatados' : ''} (${br(top[0])} registros${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}${cada}).`;
-  if (spec.kind === 'line' || (spec.keepOrder && spec.kind !== 'donut')) {
+  if (spec.kind === 'line' || (spec.keepOrder && spec.period && spec.kind !== 'donut')) {
     if (v.length > 1 && top[0] === low[0]) return `O valor foi o mesmo em todos: ${vl(top[0])}.${gap}`;
-    const first = v[0]!;
-    const last = v[v.length - 1]!;
-    const delta = first[0] ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${br(((last[0] - first[0]) / first[0]) * 100)}%.` : '';
+    // mês incompleto na ponta não entra na comparação, a mesma regra do título
+    const p = v.slice(parcial.inicio ? 1 : 0, parcial.fim ? -1 : undefined);
+    const [first, last] = p.length > 1 ? [p[0]!, p[p.length - 1]!] : [v[0]!, v[v.length - 1]!];
+    const delta = first[0] && spec.passo !== 'dia' ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${spec.unit === '%' ? `${br(last[0] - first[0])} pontos percentuais` : `${br(((last[0] - first[0]) / first[0]) * 100)}%`}.` : '';
     return `Pico: ${vl(top[0])} em ${topo}; mínimo: ${vl(low[0])} em ${base}.${delta}${gap}`;
   }
   // média não se soma: “% do total” só faz sentido para soma e contagem

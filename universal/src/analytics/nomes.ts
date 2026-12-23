@@ -10,7 +10,7 @@ const ACENTOS: Record<string, string> = Object.fromEntries(
   ('mês média número código município período usuário funcionário salário horário calendário início término preço serviço endereço máximo mínimo último próximo título crédito débito ' +
     'histórico público privado técnico médico clínica farmácia veículo matrícula família óbito óbitos saúde área município municípios códigos preços serviços números médias meses usuários funcionários salários ' +
     'comentário formulário orçamento líquido índice análise trânsito distância frequência ocorrência ocorrências referência transferência agência gerência urgência emergência ciência experiência ' +
-    'unitário unitária empréstimo empréstimos página português matemática história física química ciências inglês música laboratório território domicílio prontuário necessário secretário diário diária mensalidade três sábado terça ' +
+    'sistólica diastólica ambulatório unitário unitária empréstimo empréstimos página português matemática história física química ciências inglês música laboratório território domicílio prontuário necessário secretário diário diária mensalidade três sábado terça ' +
     'responsável disponível nível combustível móvel imóvel imóveis cônjuge gênero espécie série séries países região regiões mão pão razão padrão órgão').split(' ').map((p) => [semAcento(p), p]),
 );
 /** terminam em “cao”/“sao” sem virar “ção”/“são” */
@@ -24,6 +24,7 @@ function acentuar(p: string): string {
   if (Object.hasOwn(PROPRIAS, p)) return PROPRIAS[p]!;
   if (Object.hasOwn(ACENTOS, p)) return ACENTOS[p]!;
   if (p.length >= 4) {
+    if (/[eâa]ncias?$/.test(p) && p.length >= 6) return p.replace(/enc(ias?)$/, 'ênc$1').replace(/anc(ias?)$/, 'ânc$1');
     if (/[aeiounprs]cao$/.test(p)) return p.replace(/cao$/, 'ção');
     if (/[aeiounprs]coes$/.test(p)) return p.replace(/coes$/, 'ções');
     if (/[aeiounrs]sao$/.test(p)) return p.replace(/sao$/, 'são');

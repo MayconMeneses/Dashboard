@@ -20,6 +20,7 @@ export function semVariacao(s: ChartSpec, d?: SeriesData): boolean {
 
 /** Primeiro e último mês só entram na comparação se o arquivo cobre o mês quase todo (até 7 dias de falta em cada ponta). */
 export function mesesParciais(s: ChartSpec, t: Table): { inicio: boolean; fim: boolean } {
+  if (s.kind !== 'line' || s.passo || !s.x || !somavel(s)) return { inicio: false, fim: false };
   let min = Infinity;
   let max = -Infinity;
   const dias0 = new Set<number>();
@@ -41,8 +42,8 @@ export function mesesParciais(s: ChartSpec, t: Table): { inicio: boolean; fim: b
 
 function evolucao(s: ChartSpec, t: Table, d: SeriesData): string {
   let pts = d.values.map((v, i) => ({ v, l: rotulo(s, d.labels[i]!) })).filter((p) => ok(p.v));
-  if (s.kind === 'line' && !s.passo && somavel(s) && s.x) {
-    const { inicio, fim } = mesesParciais(s, t);
+  const { inicio, fim } = mesesParciais(s, t);
+  if (inicio || fim) {
     const inteiros = pts.slice(inicio ? 1 : 0, fim ? -1 : undefined);
     if (inteiros.length < 2) return '';
     pts = inteiros;
@@ -55,7 +56,8 @@ function evolucao(s: ChartSpec, t: Table, d: SeriesData): string {
   const top = pts.reduce((x, y) => (y.v > x.v ? y : x));
   const low = pts.reduce((x, y) => (y.v < x.v ? y : x));
   if (top.v === low.v) return `${nome}: sem mudança entre ${a.l} e ${z.l}`;
-  const pico = `${nome}: pico em ${top.l} (${val(top.v)})`;
+  const tops = pts.filter((x) => x.v === top.v).length;
+  const pico = tops > 1 ? `${nome}: pico de ${val(top.v)}, repetido em ${tops} períodos` : `${nome}: pico em ${top.l} (${val(top.v)})`;
   // um dia isolado não mostra tendência: comparar só o primeiro com o último enganaria
   if (s.passo === 'dia') return low.v > 0 && (top.v - low.v) / top.v <= 0.1 ? `${nome}: estável entre ${a.l} e ${z.l}` : pico;
   if (low.v < 0 || a.v <= 0) return pico;

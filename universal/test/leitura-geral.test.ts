@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { colunasDeTempo } from '../src/analytics/colunasTempo.js';
+import { conclusao } from '../src/analytics/conclusao.js';
+import { insightFor } from '../src/analytics/insights.js';
+import { exibir } from '../src/analytics/nomes.js';
 import { semanticProfile } from '../src/analytics/semantic.js';
 import { linhasDeTotal, parseFile } from '../src/parse.js';
 import { ordemNoTempo, profileTable, toDate, toNumber } from '../src/profile.js';
@@ -41,4 +44,24 @@ describe('períodos escritos nas colunas', () => {
     expect(await tempo(['item;Jan;Fev;Mar', 'a;ok;ok;não', 'b;ok;não;ok'])).toEqual([]);
   });
   it('ordemNoTempo ignora palavra que não é período', () => expect(['Total', 'Meta 2025', 'maior', '1234'].map(ordemNoTempo)).toEqual([null, null, null, null]));
+});
+
+describe('frases do destaque', () => {
+  const barra = { id: 'b', kind: 'bar', x: 'cidade', y: 'v', agg: 'sum', keepOrder: true, title: '', description: '', score: 1 } as const;
+  it('só compara o primeiro com o último quando o eixo é o tempo', () => {
+    expect(insightFor(barra, { labels: ['A', 'B'], values: [1, 50] })).not.toMatch(/De A a B/);
+    expect(insightFor({ ...barra, period: true }, { labels: ['2024', '2025'], values: [10, 15] })).toContain('De 2024 a 2025: +50%');
+  });
+  it('mês incompleto fica fora da comparação, e percentual muda em pontos', () => {
+    const linha = { ...barra, kind: 'line' } as const;
+    expect(insightFor(linha, { labels: ['2025-01', '2025-02', '2025-03'], values: [1, 10, 15] }, { inicio: true, fim: false })).toContain('De fev/2025 a mar/2025: +50%');
+    expect(insightFor({ ...linha, agg: 'mean', unit: '%' }, { labels: ['2025-01', '2025-02'], values: [40, 50] })).toContain('+10 pontos percentuais');
+  });
+  it('pico repetido diz quantas vezes, e por dia não compara as pontas', () => {
+    const dia = { ...barra, kind: 'line', x: 'd', agg: 'mean', passo: 'dia' } as const;
+    const d = { labels: ['2025-05-01', '2025-05-02', '2025-05-03', '2025-05-04'], values: [5, 9, 5, 9] };
+    expect(conclusao(dia, { name: 't', columns: ['d', 'v'], rows: [] }, 'evolucao', d)).toBe('V: pico de 9, repetido em 2 períodos');
+    expect(insightFor(dia, d)).not.toMatch(/ a 04\/05\/2025: /);
+  });
+  it('acento em -ência e -ância', () => expect([exibir('incidencia_mensal', ['incidencia_mensal']), exibir('distancia', ['distancia'])]).toEqual(['Incidência mensal', 'Distância']));
 });
