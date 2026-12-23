@@ -25,6 +25,37 @@ const cortar = (e: (readonly [string, number])[], max: number): SeriesData => {
   return { labels: e.slice(0, max).map((x) => x[0]), values: e.slice(0, max).map((x) => x[1]), ...(resto.length ? { fora: { n: resto.length, soma: resto.reduce((a, x) => a + x[1], 0) } } : {}) };
 };
 
+/**
+ * Tamanho e número das faixas de um histograma de inteiros. Uma última faixa menor pareceria uma queda que não existe:
+ * entre 5 e 12 faixas, fica a divisão que menos passa do maior valor (`sobra`) e, no empate, a que tem mais faixas.
+ */
+export function faixasInteiras(lo: number, hi: number): { inicio: number; passo: number; n: number; sobra: number } {
+  const total = hi - lo + 1;
+  if (total <= 12) return { inicio: lo, passo: 1, n: total, sobra: 0 };
+  // intervalo largo: faixas redondas (“1.000–1.499”), como alguém faria à mão
+  if (total > 100) return { ...faixasRedondas(lo, hi + 1, 12), sobra: 0 };
+  let m = { inicio: lo, passo: 0, n: 0, sobra: Infinity };
+  for (let n = 12; n >= 5; n--) {
+    const passo = Math.ceil(total / n);
+    const sobra = n * passo - total;
+    if (sobra / passo < m.sobra / (m.passo || 1)) m = { inicio: lo, passo, n, sobra };
+  }
+  return m;
+}
+
+/** Faixas de tamanho 1, 2, 2,5 ou 5 (vezes 10, 100…) que cobrem de `lo` a `hi` com no máximo `max` faixas. */
+export function faixasRedondas(lo: number, hi: number, max: number): { inicio: number; passo: number; n: number } {
+  const limpo = (x: number) => Number(x.toPrecision(12));
+  const base = 10 ** Math.floor(Math.log10((hi - lo) / max));
+  for (const m of [1, 2, 2.5, 5, 10, 20]) {
+    const passo = limpo(m * base);
+    const i = Math.floor(limpo(lo / passo));
+    const n = Math.max(1, Math.ceil(limpo(hi / passo)) - i);
+    if (n <= max) return { inicio: limpo(i * passo), passo, n };
+  }
+  return { inicio: lo, passo: (hi - lo) / max, n: max };
+}
+
 export const monthKey = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 
 export type Agg = Exclude<NonNullable<ChartSpec['agg']>, 'ratio'>;
@@ -165,17 +196,21 @@ export function chartData(t: Table, spec: ChartSpec): SeriesData {
     const lo = minOf(v);
     const hi = maxOf(v);
     const bins = Math.min(12, Math.max(4, Math.ceil(Math.sqrt(v.length))));
-    // números inteiros: faixas inteiras (“3”, “1–5”), nunca “1–1,67”
+    // números inteiros: faixas inteiras (“3”, “1–5”), nunca “1–1,67”, e todas do mesmo tamanho
     if (v.every(Number.isInteger)) {
-      const passo = Math.max(1, Math.ceil((hi - lo + 1) / 12));
-      const qtd = new Array<number>(Math.ceil((hi - lo + 1) / passo)).fill(0);
-      for (const x of v) qtd[Math.floor((x - lo) / passo)]!++;
-      return { labels: qtd.map((_, i) => (passo === 1 ? fmtNum(lo + i) : faixa(lo + i * passo, Math.min(hi, lo + (i + 1) * passo - 1)))), values: qtd };
+      const { inicio, passo, n } = faixasInteiras(lo, hi);
+      const qtd = new Array<number>(n).fill(0);
+      for (const x of v) qtd[Math.floor((x - inicio) / passo)]!++;
+      return { labels: qtd.map((_, i) => (passo === 1 ? fmtNum(inicio + i) : faixa(inicio + i * passo, inicio + (i + 1) * passo - 1))), values: qtd };
     }
-    const w = (hi - lo) / bins || 1;
-    const counts = new Array<number>(bins).fill(0);
-    for (const x of v) counts[Math.min(bins - 1, Math.floor((x - lo) / w))]!++;
-    return { labels: counts.map((_, i) => `${fmtNum(lo + i * w)}–${fmtNum(lo + (i + 1) * w)}`), values: counts };
+    if (lo === hi) return { labels: [fmtNum(lo)], values: [v.length] };
+    const { inicio, passo, n } = faixasRedondas(lo, hi, bins);
+    const counts = new Array<number>(n).fill(0);
+    // o valor igual ao limite de cima entra na faixa seguinte, menos na última
+    for (const x of v) counts[Math.min(n - 1, Math.max(0, Math.floor(Number(((x - inicio) / passo).toPrecision(12)))))]!++;
+    const casas = Math.max(2, Math.ceil(-Math.log10(passo)) + 1);
+    const f = (x: number) => new Intl.NumberFormat('pt-BR', { maximumFractionDigits: Math.min(20, casas) }).format(Number(x.toPrecision(12)));
+    return { labels: counts.map((_, i) => `${f(inicio + i * passo)}–${f(inicio + (i + 1) * passo)}`), values: counts };
   }
   if (spec.kind === 'stacked' && spec.x && spec.stack) {
     const xs = new Map<string, number>();

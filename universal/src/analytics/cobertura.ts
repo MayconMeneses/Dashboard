@@ -1,6 +1,7 @@
 import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { colunasEquivalentes } from './curadoria.js';
 import { fmtNum } from './format.js';
+import { comUnidade } from './nomes.js';
 import { aggFor, semanticProfile, type Semantic } from './semantic.js';
 
 /** Situação de cada coluna do arquivo: nada fica de fora sem o usuário saber por quê. */
@@ -90,11 +91,12 @@ export function completar(escolhidos: ChartSpec[], candidatos: ChartSpec[], t: T
 const pct = (n: number, de: number) => `${fmtNum(Math.round((n / de) * 1000) / 10)}%`;
 const dia = (ts: number) => new Date(ts).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
-function resumir(t: Table, p: ColProfile, s: Semantic): string {
+function resumir(t: Table, p: ColProfile, s: Semantic, un?: string): string {
+  const u = (n: number) => comUnidade(n, un, fmtNum);
   if (!p.filled) return 'Sem nenhum valor.';
   const falta = p.missing ? ` ${fmtNum(p.missing)} sem valor (${pct(p.missing, p.filled + p.missing)}).` : '';
   if (p.type === 'date' && p.minDate != null) return `De ${dia(p.minDate)} a ${dia(p.maxDate!)}.${falta}`;
-  if (s.role === 'measure' && p.mean != null) return `${s.additive ? `Total ${fmtNum(p.sum!)}; média` : 'Média'} ${fmtNum(p.mean)}; mediana ${fmtNum(p.median!)}; de ${fmtNum(p.min!)} a ${fmtNum(p.max!)}.${falta}`;
+  if (s.role === 'measure' && p.mean != null) return `${s.additive ? `Total ${u(p.sum!)}; média` : 'Média'} ${u(p.mean)}; mediana ${u(p.median!)}; de ${u(p.min!)} a ${u(p.max!)}.${falta}`;
   if (s.role === 'geo' && p.type !== 'text') return `${fmtNum(p.filled)} registros com valor.${falta}`;
   const c = contagem(t, p.name);
   if (p.period && c.length > 1) {
@@ -108,7 +110,7 @@ function resumir(t: Table, p: ColProfile, s: Semantic): string {
 }
 
 /** Ficha de todas as colunas, na ordem do arquivo: o que é, o que contém e em que gráfico aparece. */
-export function fichas(t: Table, prof: ColProfile[], specs: ChartSpec[]): FichaColuna[] {
+export function fichas(t: Table, prof: ColProfile[], specs: ChartSpec[], un: Record<string, string> = {}): FichaColuna[] {
   const sem = semanticProfile(t, prof);
   const eq = colunasEquivalentes(t, prof);
   const temMapa = specs.some((s) => s.kind === 'map');
@@ -116,6 +118,6 @@ export function fichas(t: Table, prof: ColProfile[], specs: ChartSpec[]): FichaC
     const s = sem[i]!;
     const graficos = specs.filter((x) => colunasDe(x).includes(p.name) || (x.kind === 'map' && s.role === 'geo')).map((x) => x.title);
     const motivo = graficos.length || (temMapa && s.role === 'geo') ? '' : semGrafico(t, p, s, eq) || 'Não coube neste nível de detalhe (escolha “Mais” em Gráficos) ou você retirou o gráfico.';
-    return { coluna: p.name, papel: textoLongo(t, p) ? PAPEL.text : PAPEL[s.role], resumo: resumir(t, p, s), graficos, motivo };
+    return { coluna: p.name, papel: textoLongo(t, p) ? PAPEL.text : PAPEL[s.role], resumo: resumir(t, p, s, un[p.name]), graficos, motivo };
   });
 }

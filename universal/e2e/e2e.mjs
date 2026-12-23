@@ -299,6 +299,7 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   await pp.keyboard.press('Tab');
   await pp.waitForFunction(() => [...document.querySelectorAll('#cols tbody tr')].some((tr) => tr.querySelector('input')?.value === 'faturamento' && /Renomeada de “vendas”/.test(tr.lastElementChild.textContent)));
   // filtro: clicar na primeira barra do gráfico por UF
+  for (const s of await pp.locator('#charts .verplano:not([open]) > summary').all()) await s.click(); // sem variação: vem recolhido
   const cv = pp.locator('#charts canvas[aria-label^="Registros por uf"]').first();
   await cv.scrollIntoViewIfNeeded();
   const box = await cv.boundingBox();
@@ -336,8 +337,9 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   await sel('Medida').selectOption('vendas');
   await sel('Cálculo').selectOption('median');
   await px.waitForSelector('#secExplorar canvas');
-  assert.equal(await px.locator('#secExplorar h3').nth(1).innerText(), 'Mediana de vendas por uf');
+  assert.equal(await px.locator('#secExplorar .subtitulo').first().innerText(), 'Mediana de Vendas por UF');
   // filtro cruzado por clique: KPI de registros e tabela acompanham
+  for (const s of await px.locator('#charts .verplano:not([open]) > summary').all()) await s.click(); // sem variação: vem recolhido
   const cv = px.locator('#charts canvas[aria-label^="Registros por uf"]').first();
   await cv.scrollIntoViewIfNeeded();
   const box = await cv.boundingBox();
@@ -640,11 +642,14 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   assert.deepEqual(o1.slice(0, 2), [o0[1], o0[0]], 'o primeiro desceu uma posição');
   await pt.locator('#charts > .chart[data-id]').first().scrollIntoViewIfNeeded();
   const alca = pt.locator('#charts > .chart[data-id]').nth(1).locator('.alca');
+  // o primeiro cartão é o principal (largo e alto): a janela precisa mostrar os dois para o mouse ir de um ao outro
+  await pt.setViewportSize({ width: 1280, height: 1600 });
   await alca.dragTo(pt.locator('#charts > .chart[data-id]').first(), { targetPosition: { x: 40, y: 5 } });
   await pt.waitForFunction((id) => document.querySelector('#charts > .chart[data-id]')?.dataset.id === id, o1[1]);
   const o2 = await ordem();
   assert.equal(o2[0], o1[1], 'o segundo foi arrastado para o início (voltou à ordem original)');
   assert.deepEqual(o2.slice(0, 2), [o0[0], o0[1]]);
+  await pt.setViewportSize({ width: 1280, height: 900 });
   // a ordem e a busca vão no projeto salvo
   await pt.fill('#gSearch', 'rio');
   await pt.waitForFunction(() => document.querySelectorAll('#chips .chip').length === 1);

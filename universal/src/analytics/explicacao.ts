@@ -1,10 +1,12 @@
 import { toNumber } from '../profile.js';
 import type { ChartSpec, Table } from '../types.js';
-import type { SeriesData } from './chartData.js';
+import { faixasInteiras, type SeriesData } from './chartData.js';
 import { perguntaDe, type Pergunta } from './curadoria.js';
 import { br } from './format.js';
 import { somavel } from './forma.js';
 import { mesBr, rotulo } from './insights.js';
+import { conclusao, maiorDesvio, semVariacao } from './conclusao.js';
+import { comUnidade, valorDe } from './nomes.js';
 
 /** O que o gráfico responde e o que os números dele dizem. Só fatos calculados: nada de causa nem opinião. */
 export interface Explicacao {
@@ -12,6 +14,14 @@ export interface Explicacao {
   pergunta: string;
   leitura: string[];
   cuidado: string;
+  /** conclusão em uma frase, para o título; vazia quando os dados não sustentam uma */
+  titulo: string;
+  /** desenho usado: a explicação de como ler é uma só para cada um */
+  forma: string;
+  /** todos os valores são iguais: a frase basta */
+  plano: boolean;
+  /** mostra uma medida (dinheiro, quantidade), não só a contagem de registros */
+  medida: boolean;
 }
 
 const ok = (v: number | undefined): v is number => v != null && !Number.isNaN(v);
@@ -53,10 +63,11 @@ function lerEvolucao(d: SeriesData, s: ChartSpec): string[] {
     if (Math.abs(dif) > Math.abs(salto.dif)) salto = { dif, de: pts[i - 1]!.l, para: pts[i]!.l };
   }
   if (!salto.dif) return []; // série constante: o destaque já diz tudo
+  const vl = valorDe(s);
   const media = soma(pts.map((p) => p.v)) / pts.length;
   const acima = pts.filter((p) => p.v > media).length;
-  const out = [`${s.agg === 'count' || somavel(s) ? 'Em média, ' + br(media) + ' por período' : 'A média dos períodos é ' + br(media)}; ${acima} de ${pts.length} ficaram acima disso.`];
-  out.push(`A maior mudança de um período para o outro foi de ${salto.de} para ${salto.para}: ${salto.dif > 0 ? 'aumento' : 'queda'} de ${br(Math.abs(salto.dif))}.`);
+  const out = [`${s.agg === 'count' || somavel(s) ? 'Em média, ' + vl(media) + ' por período' : 'A média dos períodos é ' + vl(media)}; ${acima} de ${pts.length} ficaram acima disso.`];
+  out.push(`A maior mudança de um período para o outro foi de ${salto.de} para ${salto.para}: ${salto.dif > 0 ? 'aumento' : 'queda'} de ${vl(Math.abs(salto.dif))}.`);
   return out;
 }
 
@@ -65,7 +76,7 @@ function lerItens(d: SeriesData, s: ChartSpec, forma: string): string[] {
   if (it.length < 2 || it[0]!.v === it[it.length - 1]!.v) return [];
   const a = it[0]!;
   const z = it[it.length - 1]!;
-  if (!somavel(s)) return [`A diferença entre “${a.l}” e “${z.l}” é de ${br(a.v - z.v)}.`];
+  if (!somavel(s)) return [`A diferença entre “${a.l}” e “${z.l}” é de ${valorDe(s)(a.v - z.v)}.`];
   const total = soma(it.map((p) => p.v)) + (d.fora?.soma ?? 0);
   if (total <= 0 || z.v < 0) return [];
   if (forma === 'donut' || it.length <= 4) return [`Divisão do total: ${it.map((p) => `${p.l} ${pct((p.v / total) * 100)}`).join('; ')}.`];
@@ -77,38 +88,32 @@ function lerItens(d: SeriesData, s: ChartSpec, forma: string): string[] {
 }
 
 /** Procura o grupo cujo perfil mais se afasta do conjunto. */
-function lerCruzamento(d: SeriesData): string[] {
-  const ds = d.datasets ?? [];
-  const geral = soma(ds.flatMap((s) => s.values));
-  if (!geral) return [];
-  let maior = { dif: 0, col: '', serie: '', parte: 0, todo: 0 };
-  d.labels.forEach((col, i) => {
-    const n = soma(ds.map((s) => s.values[i]!));
-    if (n < 5) return;
-    for (const s of ds) {
-      const parte = ((ok(s.values[i]) ? s.values[i]! : 0) / n) * 100;
-      const todo = (soma(s.values) / geral) * 100;
-      if (Math.abs(parte - todo) > Math.abs(maior.dif)) maior = { dif: parte - todo, col, serie: s.label, parte, todo };
-    }
-  });
-  if (!maior.dif) return [];
-  return [`A maior diferença está em “${maior.col}”: “${maior.serie}” é ${pct(maior.parte)} dos registros ali, contra ${pct(maior.todo)} no conjunto.`];
+function lerCruzamento(d: SeriesData, s: ChartSpec): string[] {
+  const conta = s.agg === 'count';
+  const maior = maiorDesvio(d, conta);
+  if (!maior) return [];
+  return [`A maior diferença está em “${maior.col}”: “${maior.serie}” é ${pct(maior.parte)} ${conta ? 'dos registros' : `do total de “${s.y ?? 'valor'}”`} ali, contra ${pct(maior.todo)} no conjunto.`];
 }
 
 function numeros(t: Table, col: string): number[] {
   return t.rows.map((r) => toNumber(r[col] ?? null)).filter((x): x is number => x != null).sort((a, b) => a - b);
 }
 
-function lerDistribuicao(t: Table, col: string): string[] {
-  const v = numeros(t, col);
+function lerDistribuicao(t: Table, s: ChartSpec): string[] {
+  const vl = (n: number) => comUnidade(n, s.unit);
+  const v = numeros(t, s.x!);
   if (v.length < 3) return [];
   const q = (p: number) => v[Math.min(v.length - 1, Math.floor(p * v.length))]!;
   const media = soma(v) / v.length;
   const mediana = v.length % 2 ? v[(v.length - 1) / 2]! : (v[v.length / 2 - 1]! + v[v.length / 2]!) / 2;
-  const out = [`Metade dos registros fica entre ${br(q(0.25))} e ${br(q(0.75))}; o valor do meio (mediana) é ${br(mediana)} e a média é ${br(media)}.`];
+  const out = [`Metade dos registros fica entre ${vl(q(0.25))} e ${vl(q(0.75))}; o valor do meio (mediana) é ${vl(mediana)} e a média é ${vl(media)}.`];
   const iqr = q(0.75) - q(0.25);
   const fora = v.filter((x) => x > q(0.75) + 1.5 * iqr || x < q(0.25) - 1.5 * iqr).length;
   if (iqr > 0) out.push(fora ? `${fora} registro(s) têm valor muito distante dos demais; vale conferir se estão certos.` : 'Nenhum valor está muito distante dos demais.');
+  if (v.every(Number.isInteger)) {
+    const { sobra } = faixasInteiras(v[0]!, v[v.length - 1]!);
+    if (sobra) out.push(`A última faixa vai até ${vl(v[v.length - 1]! + sobra)} para ter o mesmo tamanho das outras; o maior valor é ${vl(v[v.length - 1]!)}.`);
+  }
   return out;
 }
 
@@ -117,16 +122,17 @@ function lerRelacao(t: Table, s: ChartSpec): string[] {
   if (pares.length < 6) return [];
   const n = Math.floor(pares.length / 3);
   const m = (a: readonly (readonly [number, number])[]) => soma(a.map((p) => p[1])) / a.length;
-  return [`No terço com menor “${s.x}”, a média de “${s.y}” é ${br(m(pares.slice(0, n)))}; no terço com maior “${s.x}”, é ${br(m(pares.slice(-n)))}.`];
+  return [`No terço com menor “${s.x}”, a média de “${s.y}” é ${comUnidade(m(pares.slice(0, n)), s.unit)}; no terço com maior “${s.x}”, é ${comUnidade(m(pares.slice(-n)), s.unit)}.`];
 }
 
-function lerSeries(d: SeriesData): string[] {
+function lerSeries(d: SeriesData, s0: ChartSpec): string[] {
   return (d.datasets ?? []).slice(0, 4).flatMap((s) => {
     const p = s.values.map((v, i) => ({ v, l: mesBr(d.labels[i]!) })).filter((x) => ok(x.v));
     if (p.length < 2) return [];
+    const vl = s.line ? br : valorDe(s0);
     const top = p.reduce((a, b) => (b.v > a.v ? b : a));
     const low = p.reduce((a, b) => (b.v < a.v ? b : a));
-    return top.v === low.v ? [`${s.label}: igual em todos (${br(top.v)}).`] : [`${s.label}: maior em ${top.l} (${br(top.v)}) e menor em ${low.l} (${br(low.v)}).`];
+    return top.v === low.v ? [`${s.label}: igual em todos (${vl(top.v)}).`] : [`${s.label}: maior em ${top.l} (${vl(top.v)}) e menor em ${low.l} (${vl(low.v)}).`];
   });
 }
 
@@ -157,13 +163,13 @@ const CUIDADO: Record<Pergunta, string> = {
 export function explicar(s: ChartSpec, t: Table, forma: string, d?: SeriesData): Explicacao {
   const grupo: Pergunta = s.kind === 'pivot' && forma === 'donut' ? 'composicao' : perguntaDe(s);
   let leitura: string[] = [];
-  if (s.kind === 'hist') leitura = lerDistribuicao(t, s.x!);
+  if (s.kind === 'hist') leitura = lerDistribuicao(t, s);
   else if (s.kind === 'scatter') leitura = lerRelacao(t, s);
   else if (d && !['change', 'profile', 'part'].includes(s.kind)) {
-    if (d.datasets) leitura = grupo === 'cruzamento' && somavel(s) ? lerCruzamento(d) : lerSeries(d);
+    if (d.datasets) leitura = grupo === 'cruzamento' && somavel(s) ? lerCruzamento(d, s) : lerSeries(d, s);
     else leitura = grupo === 'evolucao' ? lerEvolucao(d, s) : lerItens(d, s, forma);
   }
   const cuidado = somavel(s) ? CUIDADO[grupo] : grupo === 'ranking' ? 'A média resume muitos valores num só: dois grupos com a mesma média podem ser bem diferentes por dentro.' : CUIDADO[grupo];
   if (d?.fora) leitura.push(`Mostra os ${d.labels.length} maiores; ${d.fora.n === 1 ? 'mais 1 valor fica' : `outros ${br(d.fora.n)} valores ficam`} fora do desenho${somavel(s) ? ` e ${d.fora.n === 1 ? 'soma' : 'somam'} ${br(d.fora.soma)}` : ''}.`);
-  return { grupo, pergunta: perguntaTexto(s, grupo, d), leitura, cuidado };
+  return { grupo, pergunta: perguntaTexto(s, grupo, d), leitura, cuidado, titulo: conclusao(s, t, grupo, d), forma, plano: semVariacao(s, d), medida: s.kind === 'multi' || (!!s.y && s.agg !== 'count') };
 }

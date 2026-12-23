@@ -1,6 +1,7 @@
 import type { ChartSpec } from '../types.js';
 import { br } from './format.js';
 import { SeriesData } from './chartData.js';
+import { valorDe } from './nomes.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -11,17 +12,18 @@ export function mesBr(label: string): string {
 }
 
 /** Rótulo para usar em frase: mês por extenso e, em calendário numérico, com o nome da coluna (“mes 12”, e não só “12”). */
-export const rotulo = (spec: ChartSpec, l: string): string => (spec.period && /^\d{1,2}$/.test(l) ? `${spec.x} ${l}` : mesBr(l));
+export const rotulo = (spec: ChartSpec, l: string): string => (spec.period && /^\d{1,2}$/.test(l) ? `${spec.x} ${l}` : spec.kind === 'hist' && spec.unit ? (spec.unit === '%' ? `${l}%` : /^\W|\$$/.test(spec.unit) ? `${spec.unit} ${l}` : `${l} ${spec.unit}`) : mesBr(l));
 
-/** Frase de destaque calculada a partir dos próprios dados do gráfico. */
 /** Quem tem o valor `x`: um nome, ou todos os empatados (até três pelo nome). O segundo item diz se há empate. */
-function quem(labels: string[], v: (readonly [number, number])[], x: number): [string, boolean] {
+export function quem(labels: string[], v: (readonly [number, number])[], x: number): [string, boolean] {
   const n = v.filter(([y]) => Math.abs(y - x) <= Math.abs(x) * 1e-9).map(([, i]) => labels[i]!);
   if (n.length < 2) return [n[0] ?? '', false];
   return [n.length > 3 ? `${n.slice(0, 3).join(', ')} e mais ${n.length - 3}` : `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`, true];
 }
 
+/** Frase de destaque calculada a partir dos próprios dados do gráfico. */
 export function insightFor(spec: ChartSpec, dados: SeriesData): string {
+  const vl = valorDe(spec);
   const d: SeriesData = { ...dados, labels: dados.labels.map((l) => rotulo(spec, l)) };
   if (spec.kind === 'change' && d.values.length) {
     const hi = d.values[0]!;
@@ -57,10 +59,10 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
     tot.sort((a, b) => b.v - a.v);
     const all = tot.reduce((a, b) => a + b.v, 0) || 1;
     const lead = tot[0]!;
-    const pk = lead.peak ? ` Maior valor: ${br(lead.peak[0])} em ${quem(d.labels, valid(d.datasets.find((s) => s.label === lead.l)!.values), lead.peak[0])[0]}.` : '';
+    const pk = lead.peak ? ` Maior valor: ${vl(lead.peak[0])} em ${quem(d.labels, valid(d.datasets.find((s) => s.label === lead.l)!.values), lead.peak[0])[0]}.` : '';
     const iguais = tot.filter((s) => Math.abs(s.v - lead.v) <= Math.abs(lead.v) * 1e-9);
-    if (iguais.length > 1) return `Maior total: ${quem(tot.map((s) => s.l), tot.map((s, i) => [s.v, i]), lead.v)[0]}, empatados (${br(lead.v)} cada, ${br((lead.v / all) * 100)}% da soma das séries).${gap}`;
-    return `Maior total: ${lead.l} (${br(lead.v)}, ${br((lead.v / all) * 100)}% da soma das séries).${pk}${gap}`;
+    if (iguais.length > 1) return `Maior total: ${quem(tot.map((s) => s.l), tot.map((s, i) => [s.v, i]), lead.v)[0]}, empatados (${vl(lead.v)} cada, ${br((lead.v / all) * 100)}% da soma das séries).${gap}`;
+    return `Maior total: ${lead.l} (${vl(lead.v)}, ${br((lead.v / all) * 100)}% da soma das séries).${pk}${gap}`;
   }
   const v = valid(d.values);
   if (!v.length) return 'Sem valores para este gráfico.';
@@ -73,19 +75,19 @@ export function insightFor(spec: ChartSpec, dados: SeriesData): string {
   const cada = empate ? ' cada' : '';
   if (spec.kind === 'hist') return `Mais comum: ${topo}${empate ? ', empatados' : ''} (${br(top[0])} registros${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}${cada}).`;
   if (spec.kind === 'line' || (spec.keepOrder && spec.kind !== 'donut')) {
-    if (v.length > 1 && top[0] === low[0]) return `O valor foi o mesmo em todos: ${br(top[0])}.${gap}`;
+    if (v.length > 1 && top[0] === low[0]) return `O valor foi o mesmo em todos: ${vl(top[0])}.${gap}`;
     const first = v[0]!;
     const last = v[v.length - 1]!;
     const delta = first[0] ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${br(((last[0] - first[0]) / first[0]) * 100)}%.` : '';
-    return `Pico: ${br(top[0])} em ${topo}; mínimo: ${br(low[0])} em ${base}.${delta}${gap}`;
+    return `Pico: ${vl(top[0])} em ${topo}; mínimo: ${vl(low[0])} em ${base}.${delta}${gap}`;
   }
   // média não se soma: “% do total” só faz sentido para soma e contagem
   const nome = spec.agg === 'ratio' ? 'taxa geral' : spec.agg === 'mean' ? 'média' : spec.agg === 'median' ? 'mediana' : spec.agg === 'min' ? 'mínimo' : spec.agg === 'max' ? 'máximo' : '';
-  const menor = `${base}${empateMenor ? ', empatados' : ''} (${br(low[0])}${empateMenor ? ' cada' : ''})`;
-  if (nome && v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor (${nome}): ${br(top[0])}.${gap}`;
-  if (nome) return `Maior ${nome}: ${topo}${empate ? ', empatados' : ''} (${br(top[0])}${cada}); menor: ${menor}.${gap}`;
-  if (v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor: ${br(top[0])} (${br((top[0] / (total || 1)) * 100)}% do total ${br(total)} cada um).${gap}`;
-  return `Maior: ${topo}${empate ? ', empatados' : ''} (${br(top[0])}${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}${cada}); menor: ${menor}.${gap}`;
+  const menor = `${base}${empateMenor ? ', empatados' : ''} (${vl(low[0])}${empateMenor ? ' cada' : ''})`;
+  if (nome && v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor (${nome}): ${vl(top[0])}.${gap}`;
+  if (nome) return `Maior ${nome}: ${topo}${empate ? ', empatados' : ''} (${vl(top[0])}${cada}); menor: ${menor}.${gap}`;
+  if (v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor: ${vl(top[0])} (${br((top[0] / (total || 1)) * 100)}% do total ${vl(total)} cada um).${gap}`;
+  return `Maior: ${topo}${empate ? ', empatados' : ''} (${vl(top[0])}${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${vl(total)}${cada}); menor: ${menor}.${gap}`;
 }
 
 export const HOWTO_SHAPE: Record<string, string> = {

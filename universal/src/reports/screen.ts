@@ -1,4 +1,5 @@
-import type { Explicacao } from '../analytics/explicacao.js';
+import { bonito, exibir, maiuscula, nomear } from '../analytics/nomes.js';
+import { textosDe } from '../app/explicaCartao.js';
 import { fichas, type FichaColuna } from '../analytics/cobertura.js';
 import { profileTable } from '../profile.js';
 import type { Chart } from 'chart.js';
@@ -33,6 +34,8 @@ export interface ReportContext {
   prof: ColProfile[];
   kpiProf: ColProfile[];
   loc: LocaleInfo | undefined;
+  /** unidade de cada coluna e como ela foi decidida */
+  unidades: { de: Record<string, string>; criterios: string[] };
   state: Parameters<typeof describeState>[0];
 }
 
@@ -41,42 +44,47 @@ const barrasAltas = (c?: Chart) => c?.options.indexAxis === 'y' && (c.data.label
 /** Texto de cada cartão de gráfico + imagens em alta resolução, lidos da tela para montar o PDF. */
 export function collectChart(card: HTMLElement, charts: Chart[]): ReportChart {
   const text = (sel: string) => (card.querySelector(sel) as HTMLElement | null)?.innerText.trim() ?? '';
-  const paragraphs: string[] = [];
-  const desc = card.querySelector<HTMLElement>('.desc');
-  if (desc) paragraphs.push(desc.innerText.trim());
-  const rate = card.querySelector('.rate-pick .muted') as HTMLElement | null;
-  if (rate) paragraphs.push(rate.innerText.trim());
-  const howto = [...card.querySelectorAll('.howto p')].map((x) => (x.textContent ?? '').trim());
-  const strip = (s: string | undefined, label: string) => (s ?? '').replace(new RegExp(`^${label}\\s*`), '');
+  const e = textosDe(card);
+  const rate = (card.querySelector('.rate-pick .muted')?.textContent ?? '').trim();
+  const desc = (card.querySelector('.desc')?.textContent ?? '').trim();
   const chart: ReportChart = {
-    title: text('h3'),
-    paragraphs,
-    insight: strip(text('.insight'), 'Destaque:') || undefined,
-    why: strip(howto[0], 'Por que:') || undefined,
-    howTo: strip(howto[1], 'Como ler:') || undefined,
+    title: e?.nome ?? text('h3'),
+    paragraphs: [desc, rate].filter(Boolean),
+    insight: (card.querySelector('.insight')?.textContent ?? '').trim().replace(/^Destaque:\s*/, '') || undefined,
     images: [],
-    ...(card.dataset.explica ? (JSON.parse(card.dataset.explica) as Explicacao) : {}),
+    ...(e ? { titulo: e.titulo, grupo: e.grupo, pergunta: e.pergunta, leitura: e.leitura, cuidado: e.cuidado, why: e.porQue, howTo: e.comoLer, forma: e.forma, plano: e.plano } : {}),
   };
+  if (e?.plano) return chart; // a frase já diz tudo
   if (card.dataset.heat) chart.heat = JSON.parse(card.dataset.heat) as ReportChart['heat'];
   else if (card.querySelector('.map')) chart.note = 'Mapa omitido do relatório (depende de imagens externas); veja o painel.';
   else {
     for (const cv of card.querySelectorAll('canvas')) {
       const inst = charts.find((c) => c.canvas === cv);
+      const alto = barrasAltas(inst);
+      const itens = inst?.data.labels?.length ?? 0;
+      chart.metade = !alto && !cv.closest('.small-cell') && (['donut', 'hist', 'radar'].includes(e?.forma ?? '') || (itens <= 6 && ['bar', 'hbar', 'stacked', 'percent'].includes(e?.forma ?? '')));
+      const tamanho: [number, number] | undefined = !inst || cv.closest('.small-cell') ? undefined : chart.metade ? [380, 240] : [780, alto ? Math.min(560, itens * 20 + 40) : 310];
       let url = '';
       try {
-        url = snapshotPng(charts, cv as HTMLCanvasElement, currentMode(), inst ? 2.5 : undefined);
+        url = snapshotPng(charts, cv as HTMLCanvasElement, currentMode(), inst ? 2.5 : undefined, tamanho);
       } catch {
         /* sem imagem */
       }
-      if (url) chart.images.push({ title: cv.closest('.small-cell')?.querySelector('.small-title')?.textContent ?? undefined, dataUrl: url, alto: barrasAltas(inst) });
+      if (url) chart.images.push({ title: cv.closest('.small-cell')?.querySelector('.small-title')?.textContent ?? undefined, dataUrl: url, alto });
     }
   }
   return chart;
 }
 
+/** Indicadores com o nome de leitura das colunas: [nome, valor, detalhe]. */
+const indicadores = (ctx: ReportContext): [string, string, string?][] => {
+  const nm = (s: string) => nomear(s, ctx.view.columns, true);
+  return kpis(ctx.view, ctx.kpiProf, ctx.unidades.de).map((k) => [maiuscula(nm(k.label)), k.value, ...(k.hint ? [/^soma de /.test(k.hint) ? nm(k.hint) : k.hint] : [])] as [string, string, string?]);
+};
+
 /** O que entra no relatório além dos gráficos: todas as colunas da tabela e um resumo das outras tabelas do arquivo. */
 export function coberturaDoRelatorio(ctx: ReportContext): { colunas: FichaColuna[]; outras: { titulo: string; linhas: number; colunas: FichaColuna[] }[] } {
-  const colunas = ctx.view.noCharts || ctx.view.tidy ? [] : fichas(ctx.view, ctx.kpiProf, ctx.specs);
+  const colunas = ctx.view.noCharts || ctx.view.tidy ? [] : fichas(ctx.view, ctx.kpiProf, ctx.specs, ctx.unidades.de).map((f) => ({ ...f, coluna: exibir(f.coluna, ctx.view.columns), graficos: f.graficos.map((g) => maiuscula(nomear(g, ctx.view.columns, true))) }));
   const outras = ctx.dataset.tables.filter((x) => !(x === ctx.table || (x.name === ctx.table.name && x.title === ctx.table.title))).map((x) => ({ titulo: x.title ?? x.name, linhas: x.rows.length, colunas: x.noCharts ? [] : fichas(x, profileTable(x), []) }));
   return { colunas, outras };
 }
@@ -103,18 +111,18 @@ export function buildReportModel(ctx: ReportContext): ReportModel {
   for (const sp of ctx.specs) {
     for (const o of sp.rate?.options ?? []) criteria.push(`${o.label}: ${o.explain}`);
   }
-  criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.');
+  criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.', ...ctx.unidades.criterios);
   const limits = [...qualityAlerts(full, ctx.prof, ctx.loc).map((a) => a.text), ...(info?.notes ?? [])];
   const cols = t.columns.slice(0, 8);
   const territory = buildTerritory(t, ctx.kpiProf);
   return {
-    title: table.title ?? table.name,
+    title: table.title ?? bonito(table.name),
     generatedAt: new Date().toLocaleString('pt-BR'),
     version: __APP_VERSION__,
     origin,
     records,
     adjustments: describeState(ctx.state),
-    kpis: kpis(t, ctx.kpiProf).map((k) => [k.label, k.hint ? `${k.value} (${k.hint})` : k.value] as [string, string]),
+    kpis: indicadores(ctx),
     charts: ([...document.querySelectorAll('#charts .chart:not([data-exemplo])')] as HTMLElement[]).map((c) => comPontos(collectChart(c, ctx.charts), c, t, ctx.kpiProf)),
     ...coberturaDoRelatorio(ctx),
     criteria,
@@ -127,7 +135,7 @@ export function buildReportModel(ctx: ReportContext): ReportModel {
 
 /** Plano B: relatório pela impressão do navegador (usado se a geração direta do PDF falhar). */
 export function openPrintReport(ctx: ReportContext) {
-  const { dataset, table, full, view: t } = ctx;
+  const { dataset, table, full } = ctx;
   const info = dataset.info;
   const root = $('report');
   const dl = (rows: [string, string][]) => el('dl', {}, ...rows.flatMap(([k, v]) => [el('dt', {}, k), el('dd', {}, v)]));
@@ -158,7 +166,7 @@ export function openPrintReport(ctx: ReportContext) {
   for (const sp of ctx.specs) {
     for (const o of sp.rate?.options ?? []) criteria.push(`${o.label}: ${o.explain}`);
   }
-  criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.');
+  criteria.push('Células em branco ou com marcadores de ausência (n/d, -, s/i) são “sem dado” e nunca entram como zero.', 'Somas e médias usam só as células com valor; uma série sem nenhum valor num período aparece como lacuna.', ...ctx.unidades.criterios);
 
   const alerts = qualityAlerts(full, ctx.prof, ctx.loc).map((a) => a.text);
   const limits = [...alerts, ...(info?.notes ?? [])];
@@ -170,9 +178,10 @@ export function openPrintReport(ctx: ReportContext) {
     el('h2', {}, '1. Filtros, período e ajustes aplicados'),
     list(describeState(ctx.state)),
     el('h2', {}, '2. Indicadores'),
-    dl(kpis(t, ctx.kpiProf).map((k) => [k.label, k.hint ? `${k.value} (${k.hint})` : k.value] as [string, string])),
+    dl(indicadores(ctx).map(([k, v, d]) => [k, d ? `${v} (${d})` : v] as [string, string])),
     el('h2', {}, '3. Gráficos'),
     gallery,
+    ...(($('guia') as HTMLElement).hidden ? [] : [el('section', {}, ...[...$('guia').children].map((x) => x.cloneNode(true) as HTMLElement))]),
     ...(cob.colunas.length ? [el('h3', {}, 'Todas as colunas do arquivo'), list(cob.colunas.map((c) => `${c.coluna} (${c.papel}): ${c.resumo} ${c.graficos.length ? `Aparece em: ${c.graficos.join('; ')}.` : `Sem gráfico. ${c.motivo}`}`))] : []),
     ...cob.outras.flatMap((o) => [el('h3', {}, `Outra tabela: ${o.titulo} (${o.linhas} linhas)`), list(o.colunas.map((c) => `${c.coluna} (${c.papel}): ${c.resumo}`))]),
     el('h2', {}, '4. Critérios de cálculo'),

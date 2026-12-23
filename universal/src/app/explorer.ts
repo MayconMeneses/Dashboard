@@ -2,6 +2,7 @@ import { AGG_NAMES, defaultChoice, exploreSpec } from '../analytics/explore.js';
 import type { ExploreChoice } from '../analytics/explore.js';
 import { semanticProfile } from '../analytics/semantic.js';
 import type { ColProfile, ChartSpec, ColType, Table } from '../types.js';
+import { exibir } from '../analytics/nomes.js';
 import { el } from './dom.js';
 import type { Agg } from '../analytics/chartData.js';
 
@@ -19,7 +20,7 @@ export function explorerCard(full: Table, prof: ColProfile[], forced: Record<str
   if (!choice) return null;
   const cur = choice;
   const pick = (label: string, value: string, opts: [string, string][], set: (v: string) => void) => {
-    const sel = el('select', { ariaLabel: label }, ...opts.map(([v, n]) => el('option', { value: v, selected: v === value }, n)));
+    const sel = el('select', { ariaLabel: label }, ...opts.map(([v, n]) => el('option', { value: v, selected: v === value }, exibir(n, full.columns))));
     sel.onchange = () => {
       set(sel.value);
       mexeu = true;

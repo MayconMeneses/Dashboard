@@ -1,27 +1,30 @@
 import { toNumber } from '../profile.js';
 import type { ColProfile, Kpi, Table } from '../types.js';
 import { fmtNum } from './format.js';
+import { comUnidade } from './nomes.js';
 import { findRelations } from './quality.js';
 import { semanticProfile } from './semantic.js';
 import { tidyKpis } from './tidy.js';
 
-export function kpis(t: Table, prof: ColProfile[]): Kpi[] {
+/** `un`: unidade de cada coluna, quando se sabe (ver `unidades`). */
+export function kpis(t: Table, prof: ColProfile[], un: Record<string, string> = {}): Kpi[] {
+  const f = (n: number, col: string) => comUnidade(n, un[col], fmtNum);
   if (t.tidy) return tidyKpis(t);
   const per = prof.find((p) => p.period && p.filled === t.rows.length && p.unique === t.rows.length);
-  if (per && t.rows.length >= 2 && t.rows.length <= 40) return periodKpis(t, prof, per);
+  if (per && t.rows.length >= 2 && t.rows.length <= 40) return periodKpis(t, prof, per, un);
   const out: Kpi[] = [{ label: 'Registros', value: fmtNum(t.rows.length) }, { label: 'Colunas', value: String(t.columns.length) }];
   // só medida de verdade: código (CEP, CPF…) não tem total, e percentual/taxa pede média, não soma
   const sem = semanticProfile(t, prof);
   const m = prof.find((p) => (p.type === 'number' || p.type === 'integer') && sem.find((s) => s.name === p.name)?.role === 'measure');
   const additive = m ? sem.find((s) => s.name === m.name)!.additive : true;
-  if (m?.sum != null && additive) out.push({ label: `Total de ${m.name}`, value: fmtNum(m.sum), hint: `média ${fmtNum(m.mean!)} · mediana ${fmtNum(m.median!)}` });
-  else if (m?.mean != null) out.push({ label: `Média de ${m.name}`, value: fmtNum(m.mean), hint: `mediana ${fmtNum(m.median!)} · mínimo ${fmtNum(m.min!)} · máximo ${fmtNum(m.max!)}` });
+  if (m?.sum != null && additive) out.push({ label: `Total de ${m.name}`, value: f(m.sum, m.name), hint: `média ${f(m.mean!, m.name)} · mediana ${f(m.median!, m.name)}` });
+  else if (m?.mean != null) out.push({ label: `Média de ${m.name}`, value: f(m.mean, m.name), hint: `mediana ${f(m.median!, m.name)} · mínimo ${f(m.min!, m.name)} · máximo ${f(m.max!, m.name)}` });
   // dinheiro é o que mais se procura num resumo: entra mesmo quando não é a primeira medida do arquivo
   const din = prof.find((p) => p.name !== m?.name && p.sum != null && sem.find((s) => s.name === p.name)?.unit === 'currency');
-  if (din && sem.find((s) => s.name === m?.name)?.unit !== 'currency') out.push({ label: `Total de ${din.name}`, value: fmtNum(din.sum!), hint: `média ${fmtNum(din.mean!)} · mediana ${fmtNum(din.median!)}` });
+  if (din && sem.find((s) => s.name === m?.name)?.unit !== 'currency') out.push({ label: `Total de ${din.name}`, value: f(din.sum!, din.name), hint: `média ${f(din.mean!, din.name)} · mediana ${f(din.median!, din.name)}` });
   // outras contagens e quantidades do arquivo também têm total: até três, para a faixa de indicadores continuar legível
   const outras = prof.filter((p) => p.name !== m?.name && p.name !== din?.name && p.sum != null && p.unique > 1 && sem.find((s) => s.name === p.name)?.role === 'measure' && sem.find((s) => s.name === p.name)?.additive);
-  for (const p of outras.slice(0, 3)) out.push({ label: `Total de ${p.name}`, value: fmtNum(p.sum!), hint: `média ${fmtNum(p.mean!)} · mediana ${fmtNum(p.median!)}` });
+  for (const p of outras.slice(0, 3)) out.push({ label: `Total de ${p.name}`, value: f(p.sum!, p.name), hint: `média ${f(p.mean!, p.name)} · mediana ${f(p.median!, p.name)}` });
   // taxa (%) que sai de duas colunas: o indicador geral é soma ÷ soma, ao lado da média simples das linhas
   for (const r of findRelations(t, prof).filter((x) => x.bad.length === 0).slice(0, 2)) {
     let n = 0;
@@ -45,7 +48,8 @@ export function kpis(t: Table, prof: ColProfile[]): Kpi[] {
 }
 
 /** Indicadores de um quadro por período: primeiro e último período dos indicadores que mais mudaram. */
-export function periodKpis(t: Table, prof: ColProfile[], per: ColProfile): Kpi[] {
+export function periodKpis(t: Table, prof: ColProfile[], per: ColProfile, un: Record<string, string> = {}): Kpi[] {
+  const f = (n: number, c: ColProfile) => comUnidade(n, un[c.name] ?? (c.percent ? '%' : undefined), fmtNum);
   const first = t.rows[0]!;
   const last = t.rows[t.rows.length - 1]!;
   const a = String(first[per.name]);
@@ -58,6 +62,6 @@ export function periodKpis(t: Table, prof: ColProfile[], per: ColProfile): Kpi[]
     .map((x) => ({ ...x, pct: ((x.l - x.f) / Math.abs(x.f)) * 100 }))
     .sort((p, q) => Math.abs(q.pct) - Math.abs(p.pct))
     .slice(0, 4);
-  for (const x of cand) out.push({ label: `${x.c.name} (${z})`, value: `${fmtNum(x.l)}${x.c.percent ? '%' : ''}`, hint: `${fmtNum(x.f)}${x.c.percent ? '%' : ''} em ${a} → ${fmtNum(x.l)}${x.c.percent ? '%' : ''} em ${z}: ${x.pct >= 0 ? '+' : ''}${fmtNum(x.pct)}%` });
+  for (const x of cand) out.push({ label: `${x.c.name} (${z})`, value: f(x.l, x.c), hint: `${f(x.f, x.c)} em ${a} → ${f(x.l, x.c)} em ${z}: ${x.pct >= 0 ? '+' : ''}${fmtNum(x.pct)}%` });
   return out;
 }
