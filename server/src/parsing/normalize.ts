@@ -1,4 +1,4 @@
-import { canonicalFor, normalizeSpecies, parseChannel, parseCount, parseDate, parseEnvironment, parseExamResult, parseSearchResult, parseStageSex, PERSONAL_FIELDS } from './fields.js';
+import { canonicalFor, isPersonalField, normalizeSpecies, parseChannel, parseCount, parseDate, parseEnvironment, parseExamResult, parseSearchResult, parseStageSex } from './fields.js';
 import { pointInPolygon, representativePoint } from './geo.js';
 import { LocalityBook, cleanLocalityName, hasStartEndMarker } from './locality.js';
 import { levenshtein, normalizeKey, normalizeName } from './text.js';
@@ -55,11 +55,12 @@ function resolveFields(pm: RawPlacemark, mapping: FieldMapping): Resolved {
   const userMap = mapping.fields ?? {};
   for (const [k, v] of all) {
     const userCanon = Object.entries(userMap).find(([uk]) => normalizeKey(uk) === normalizeKey(k))?.[1];
-    if (!userCanon && PERSONAL_FIELDS.has(normalizeKey(k))) {
+    const c = userCanon ?? canonicalFor(k);
+    // O endereço canônico continua sendo capturado como dado restrito; os demais nomes pessoais são descartados.
+    if (!userCanon && !c && isPersonalField(k)) {
       dropped.push(k);
       continue;
     }
-    const c = userCanon ?? canonicalFor(k);
     originalValues[k] = v;
     if (c === 'ignorar') continue;
     if (c) {
@@ -273,7 +274,7 @@ export function parseToFeatures(raw: RawKml, mapping: FieldMapping = {}): ParseR
   // Dois registros são considerados cópia quando, na mesma localidade/imóvel e a menos de ~25 m,
   // todo atributo preenchido nos dois é igual (campo vazio de um lado não conta como diferença).
   const metersApart = (a: NormalizedFeature, b: NormalizedFeature) => {
-    if (a.lat == null || b.lat == null || a.lng == null || b.lng == null) return 0;
+    if (a.lat == null || b.lat == null || a.lng == null || b.lng == null) return Infinity;
     const dLat = (a.lat - b.lat) * 111_000;
     const dLng = (a.lng - b.lng) * 111_000 * Math.cos((a.lat * Math.PI) / 180);
     return Math.hypot(dLat, dLng);

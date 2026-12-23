@@ -30,18 +30,28 @@ export function DetailPanel({ me, filters, epoch, localities, onClear, onFocus }
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState<{ col: string; dir: 'asc' | 'desc' }>({ col: 'visit_date', dir: 'desc' });
   const [q, setQ] = useState('');
+  const [qDebounced, setQDebounced] = useState('');
   const [showAddr, setShowAddr] = useState(false);
-  const f: Filters = { ...filters, q: q || undefined };
+  useEffect(() => {
+    const t = setTimeout(() => setQDebounced(q), 300);
+    return () => clearTimeout(t);
+  }, [q]);
+  const f: Filters = { ...filters, q: qDebounced.trim() || undefined };
   const base = filtersToQuery(f);
-  useEffect(() => setPage(1), [base]);
+  const [baseKey, setBaseKey] = useState(base);
+  if (baseKey !== base) {
+    setBaseKey(base);
+    setPage(1);
+  }
   const query = `${base}&${new URLSearchParams({ page: String(page), pageSize: '20', sort: sort.col, dir: sort.dir, includeAddress: String(showAddr) })}`;
-  const { data, loading, error, reload } = useAsync(() => api.get<{ total: number; rows: RecordRow[] }>(`/api/records?${query}`), [query, epoch]);
+  const { data, loading, stale, error, reload } = useAsync(() => api.get<{ total: number; rows: RecordRow[] }>(`/api/records?${query}`), [query, epoch]);
   const loc = localities.find((l) => l.key === filters.locality);
   const pages = data ? Math.max(1, Math.ceil(data.total / 20)) : 1;
-  const csvQ = filtersToQuery({ ...filters, layers: filters.layers.length ? filters.layers : ['captura', 'visita', 'pit'] }, { includeAddress: showAddr });
+  const exportFilters: Filters = { ...filters, q: f.q, layers: filters.layers.length ? filters.layers : ['captura', 'visita', 'pit'] };
+  const csvQ = filtersToQuery(exportFilters, { includeAddress: showAddr });
 
   return (
-    <section className="card sticky-detail" id="detalhe" aria-label="Registros">
+    <section className="card sticky-detail" id="detalhe" aria-label="Registros" aria-busy={loading}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
         <h2 style={{ margin: 0 }}>{loc ? `Registros de ${loc.name}` : 'Registros (todas as localidades)'}</h2>
         {loc && (
@@ -65,12 +75,12 @@ export function DetailPanel({ me, filters, epoch, localities, onClear, onFocus }
             <a className="btn small" href={`/api/export/records.csv?${csvQ}`}>
               Exportar CSV
             </a>
-            <a className="btn small" href={`/api/export/records.kml?${filtersToQuery({ ...filters, layers: filters.layers.length ? filters.layers : ['captura', 'visita', 'pit'] })}`} title="KML sem endereço nem dados pessoais; pode ser reimportado no painel ou aberto no Google Earth">
+            <a className="btn small" href={`/api/export/records.kml?${filtersToQuery(exportFilters)}`} title="KML sem endereço nem dados pessoais; pode ser reimportado no painel ou aberto no Google Earth">
               Exportar KML
             </a>
           </>
         )}
-        <span className="small muted">{data ? `${formatNumber(data.total)} registro(s)` : ''}</span>
+        <span className="small muted">{stale ? 'Atualizando…' : data ? `${formatNumber(data.total)} registro(s)` : ''}</span>
       </div>
       {error && (
         <div className="notice erro" role="alert">
@@ -80,7 +90,7 @@ export function DetailPanel({ me, filters, epoch, localities, onClear, onFocus }
       {loading && !data && <div className="skeleton" style={{ height: 160 }} aria-busy="true" />}
       {data && data.rows.length === 0 && <div className="notice info">Nenhum registro para os filtros atuais. Limpe os filtros ou escolha outra localidade.</div>}
       {data && data.rows.length > 0 && (
-        <div className="table-wrap">
+        <div className={`table-wrap${stale ? ' is-stale' : ''}`}>
           <table>
             <thead>
               <tr>
@@ -100,7 +110,7 @@ export function DetailPanel({ me, filters, epoch, localities, onClear, onFocus }
               {data.rows.map((r) => {
                 const go = () => r.lat != null && r.lng != null && onFocus({ lat: r.lat, lng: r.lng });
                 return (
-                  <tr key={r.rid} tabIndex={0} onClick={go} onKeyDown={(e) => e.key === 'Enter' && go()} title={r.lat != null ? 'Mostrar no mapa' : 'Sem coordenadas'}>
+                  <tr key={r.rid} tabIndex={0} onClick={go} onKeyDown={(e) => e.key === 'Enter' && go()} title={r.lat != null && r.lng != null ? 'Mostrar no mapa' : 'Sem coordenadas'}>
                     <td>{LABEL[r.type] ?? r.type}</td>
                     <td>{r.name || '—'}{r.duplicate_of != null && <span className="badge pendente" title="Possível duplicata"> duplicata?</span>}</td>
                     <td>{formatDate(r.visit_date)}</td>

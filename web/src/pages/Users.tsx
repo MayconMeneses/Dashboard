@@ -24,15 +24,17 @@ export function UsersPage({ me }: { me: Me }) {
   const [msg, setMsg] = useState<{ kind: 'ok' | 'erro'; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
 
-  async function run(fn: () => Promise<unknown>, ok: string) {
+  async function run(fn: () => Promise<unknown>, ok: string): Promise<boolean> {
     setBusy(true);
     setMsg(null);
     try {
       await fn();
       setMsg({ kind: 'ok', text: ok });
       users.reload();
+      return true;
     } catch (e) {
       setMsg({ kind: 'erro', text: e instanceof ApiError ? e.message : 'Não foi possível concluir. Tente novamente.' });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -42,8 +44,7 @@ export function UsersPage({ me }: { me: Me }) {
     e.preventDefault();
     const form = e.currentTarget;
     const fd = new FormData(form);
-    await run(() => api.post('/api/users', { username: fd.get('username'), password: fd.get('password'), role: fd.get('role') }), 'Usuário criado.');
-    form.reset();
+    if (await run(() => api.post('/api/users', { username: fd.get('username'), password: fd.get('password'), role: fd.get('role') }), 'Usuário criado.')) form.reset();
   }
 
   return (

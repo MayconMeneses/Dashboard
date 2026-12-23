@@ -1,0 +1,9 @@
+candidato;partido;votos;percentual_validos;situacao
+Candidatura A;PAA;5.200;28,89%;Eleito
+Candidatura B;PBB;4.100;22,78%;Eleito
+Candidatura C;PCC;3.300;18,33%;Eleito
+Candidatura D;PAA;2.100;11,67%;Não eleito
+Candidatura E;PBB;1.500;8,33%;Não eleito
+Candidatura F;PCC;900;5,00%;Não eleito
+Candidatura G;PAA;600;3,33%;Não eleito
+Candidatura H;PBB;300;1,67%;Não eleito

@@ -65,7 +65,7 @@ function recolor(chart: Chart, mode: ThemeMode) {
 }
 
 /** Imagem PNG de um gráfico sempre em tema claro com fundo branco, sem alterar o que está na tela. */
-export function snapshotPng(charts: Chart[], cv: HTMLCanvasElement, current: ThemeMode, ratio?: number): string {
+export function snapshotPng(charts: Chart[], cv: HTMLCanvasElement, current: ThemeMode, ratio?: number, tamanho?: [number, number]): string {
   const inst = charts.find((c) => c.canvas === cv);
   if (!inst) return cv.toDataURL('image/png');
   const prevRatio = inst.options.devicePixelRatio;
@@ -74,7 +74,8 @@ export function snapshotPng(charts: Chart[], cv: HTMLCanvasElement, current: The
   try {
     if (ratio) inst.options.devicePixelRatio = ratio;
     recolor(inst, 'light');
-    inst.resize();
+    if (tamanho) inst.resize(...tamanho);
+    else inst.resize();
     inst.update('none');
     return cv.toDataURL('image/png');
   } finally {

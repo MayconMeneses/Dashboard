@@ -110,6 +110,8 @@ export interface ChartSpec {
   stack?: string;
   /** mantém a ordem original das linhas (ex.: ciclos), em vez de ordenar por valor */
   keepOrder?: boolean;
+  /** põe anos e meses em ordem de tempo, mesmo que o arquivo os traga misturados */
+  chrono?: boolean;
   /** o eixo x é um período (ano, mês): linhas e variação fazem sentido */
   period?: boolean;
   /** kind 'multi': colunas por série e, por cima, linha(s) de percentual no eixo da direita */
@@ -121,6 +123,10 @@ export interface ChartSpec {
   row?: number;
   /** colunas comparadas lado a lado (kind 'multi') */
   series?: string[];
+  /** kind 'line': tamanho de cada ponto do tempo, quando não é o mês; ver passo.ts */
+  passo?: 'dia' | 'ano';
+  /** kind 'pivot': os períodos estão nas colunas de `series` (Jan, Fev, Mar…); ver colunasTempo.ts */
+  porColunas?: boolean;
   /** kind 'pivot': soma de y por x, uma série por valor de seriesBy; where filtra linhas; style define o desenho */
   seriesBy?: string;
   where?: Record<string, string[]>;
@@ -141,6 +147,8 @@ export interface ChartSpec {
   howTo?: string;
   /** linha de taxa (%) sobre as colunas: numerador/denominador são valores da coluna de situação */
   rate?: { options: { label: string; numerator: string[]; denominator: string[]; explain: string }[]; agravo?: string[] };
+  /** unidade dos valores (“R$”, “kg”, “%”), quando se sabe qual é */
+  unit?: string;
   /** relevância (maior = aparece primeiro) */
   score: number;
 }

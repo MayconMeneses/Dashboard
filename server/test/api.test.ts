@@ -1,4 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { csvCell } from '../src/routes/data.js';
+import { getAllRecordsForExport } from '../src/services/queries.js';
 import { SAMPLE, SAMPLE_KMZ, get, post, setup, upload, H, type Ctx } from './helpers.js';
 
 let ctx: Ctx;
@@ -36,6 +38,15 @@ describe('autenticação e permissões', () => {
     for (let i = 0; i < 5; i++) await ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'leitor', password: 'x' } });
     const r = await ctx.app.inject({ method: 'POST', url: '/api/auth/login', headers: H, payload: { username: 'leitor', password: 'senha-leitor-123456' } });
     expect(r.statusCode).toBe(429);
+  });
+});
+
+describe('CSV', () => {
+  it('não neutraliza números negativos e neutraliza texto de fórmula', () => {
+    expect(csvCell(-4.4)).toBe('-4.4');
+    expect(csvCell(-40.123)).toBe('-40.123');
+    expect(csvCell('=1+1')).toBe("'=1+1");
+    expect(csvCell('Vila Alfa')).toBe('Vila Alfa');
   });
 });
 
@@ -83,6 +94,11 @@ describe('importação em duas etapas e versões', () => {
     expect(rep.body).toContain('RELATÓRIO DE IMPORTAÇÃO');
     const actions = ((await get(ctx, '/api/audit')).json() as { action: string }[]).map((a) => a.action);
     expect(actions).toEqual(expect.arrayContaining(['importacao_enviada', 'importacao_ativada']));
+  });
+  it('não grava raw_json nem issues_json nas features', async () => {
+    await activateSample();
+    const row = ctx.db.prepare('SELECT raw_json, issues_json FROM features LIMIT 1').get() as { raw_json: string | null; issues_json: string | null };
+    expect(row).toEqual({ raw_json: null, issues_json: null });
   });
   it('remapeia campos/pastas antes de ativar', async () => {
     const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder><name>Pontos X</name><Placemark><name>p</name><ExtendedData><Data name="Localidade"><value>Vila Z</value></Data><Data name="Laudo"><value>Positivo</value></Data></ExtendedData><Point><coordinates>-40.9,-4.4</coordinates></Point></Placemark></Folder></Document></kml>`;
@@ -138,6 +154,17 @@ describe('busca ≠ exame, e nunca inferir negativos', () => {
     expect((await post(ctx, '/api/manual-visits', { locality: 'Vila Z', date: '2099-01-01', result: 'sem_captura' }, 'analista')).statusCode).toBe(400);
     expect((await post(ctx, '/api/manual-visits', { locality: 'Vila Z', date: '2026-02-31', result: 'sem_captura' }, 'analista')).statusCode).toBe(400);
     expect((await post(ctx, '/api/manual-visits', { locality: 'Vila Z', date: '2026-04-02', result: 'sem_captura' }, 'leitor')).statusCode).toBe(403);
+    const vazia = await post(ctx, '/api/manual-visits', { locality: '--', date: '2026-04-02', result: 'sem_captura' }, 'analista');
+    expect(vazia.statusCode).toBe(400);
+    expect(vazia.json().error).toBe('localidade_invalida');
+  });
+  it('visita manual com captura não confirma ausência de buscas sem captura', async () => {
+    const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder><name>Capturas</name><Placemark><name>c</name><ExtendedData><Data name="Localidade"><value>Vila Z</value></Data></ExtendedData><Point><coordinates>-40.9,-4.4</coordinates></Point></Placemark></Folder></Document></kml>`;
+    await activateSample(kml, 'manual-com-captura.kml');
+    expect((await post(ctx, '/api/manual-visits', { locality: 'Vila Z', date: '2026-04-03', result: 'com_captura' }, 'analista')).statusCode).toBe(201);
+    const k = (await get(ctx, '/api/summary')).json().kpis;
+    expect(k.semCaptura).toMatchObject({ value: null, status: 'ausente' });
+    expect(k.comCaptura.value).toBe(2); // 1 captura do arquivo + 1 visita manual com captura
   });
 });
 
@@ -162,16 +189,25 @@ describe('filtros, mapa, tabela e exportação', () => {
     expect(map.features.filter((f: { properties: { is_boundary: boolean } }) => f.properties.is_boundary)).toHaveLength(1);
   });
   it('endereço só aparece para perfis autorizados e fora da exportação por padrão', async () => {
-    const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder><name>Capturas</name><Placemark><name>=cmd()</name><ExtendedData><Data name="Localidade"><value>Vila Z</value></Data><Data name="Endereço"><value>Rua Secreta 10</value></Data></ExtendedData><Point><coordinates>-40.9,-4.4</coordinates></Point></Placemark></Folder></Document></kml>`;
+    const kml = `<?xml version="1.0"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><Folder><name>Capturas</name><Placemark><name>=cmd()</name><ExtendedData><Data name="Localidade"><value>Vila Z</value></Data><Data name="Endereço"><value>Rua Secreta 10</value></Data><Data name="Imóvel"><value>XYZ999</value></Data></ExtendedData><Point><coordinates>-40.9,-4.4</coordinates></Point></Placemark></Folder></Document></kml>`;
     await activateSample(kml);
     const asLeitor = await get(ctx, '/api/records?includeAddress=true', 'leitor');
     expect(asLeitor.body).not.toContain('Rua Secreta');
+    expect(asLeitor.body).not.toContain('property_ref');
+    expect(asLeitor.body).not.toContain('XYZ999');
+    expect((await get(ctx, '/api/records?q=XYZ999', 'leitor')).json().total).toBe(0);
     expect((await get(ctx, '/api/records?includeAddress=true', 'analista')).body).toContain('Rua Secreta');
+    expect((await get(ctx, '/api/records', 'analista')).body).toContain('XYZ999');
+    expect((await get(ctx, '/api/records?q=XYZ999', 'analista')).json().total).toBe(1);
     const csv = await get(ctx, '/api/export/records.csv', 'analista');
     expect(csv.body).not.toContain('Rua Secreta');
     expect(csv.body).toContain("'=cmd()"); // neutraliza injeção de fórmula
+    expect(csv.body).toContain('imovel');
+    expect(csv.body).toContain('XYZ999');
     expect((await get(ctx, '/api/export/records.csv?includeAddress=true', 'analista')).body).toContain('Rua Secreta');
     expect(csv.body).toContain('campanha.kml');
+    expect(getAllRecordsForExport(ctx.db, {}, false, false)[0]).not.toHaveProperty('property_ref');
+    expect(getAllRecordsForExport(ctx.db, {}, false, true)[0]).toHaveProperty('property_ref');
   });
   it('mantém possíveis duplicatas por padrão e só exclui quando o usuário decide', async () => {
     const dup = (id: string) => `<Placemark><name>${id}</name><ExtendedData><Data name="ID"><value>7</value></Data><Data name="Localidade"><value>V1</value></Data></ExtendedData><Point><coordinates>-40.9,-4.4</coordinates></Point></Placemark>`;

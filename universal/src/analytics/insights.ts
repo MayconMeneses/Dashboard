@@ -1,9 +1,32 @@
 import type { ChartSpec } from '../types.js';
 import { br } from './format.js';
 import { SeriesData } from './chartData.js';
+import { valorDe } from './nomes.js';
+
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** “2026-01” vira “jan/2026”; “2026-01-15” vira “15/01/2026”; qualquer outro rótulo passa sem mudança. */
+export function mesBr(label: string): string {
+  const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(label);
+  const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(label);
+  if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
+  return m ? `${MESES[Number(m[2]) - 1]}/${m[1]}` : label;
+}
+
+/** Rótulo para usar em frase: mês por extenso e, em calendário numérico, com o nome da coluna (“mes 12”, e não só “12”). */
+export const rotulo = (spec: ChartSpec, l: string): string => (spec.period && /^\d{1,2}$/.test(l) ? `${spec.x} ${l}` : spec.kind === 'hist' && spec.unit ? (spec.unit === '%' ? `${l}%` : /^\W|\$$/.test(spec.unit) ? `${spec.unit} ${l}` : `${l} ${spec.unit}`) : mesBr(l));
+
+/** Quem tem o valor `x`: um nome, ou todos os empatados (até três pelo nome). O segundo item diz se há empate. */
+export function quem(labels: string[], v: (readonly [number, number])[], x: number): [string, boolean] {
+  const n = v.filter(([y]) => Math.abs(y - x) <= Math.abs(x) * 1e-9).map(([, i]) => labels[i]!);
+  if (n.length < 2) return [n[0] ?? '', false];
+  return [n.length > 3 ? `${n.slice(0, 3).join(', ')} e mais ${n.length - 3}` : `${n.slice(0, -1).join(', ')} e ${n[n.length - 1]}`, true];
+}
 
 /** Frase de destaque calculada a partir dos próprios dados do gráfico. */
-export function insightFor(spec: ChartSpec, d: SeriesData): string {
+export function insightFor(spec: ChartSpec, dados: SeriesData, parcial = { inicio: false, fim: false }): string {
+  const vl = valorDe(spec);
+  const d: SeriesData = { ...dados, labels: dados.labels.map((l) => rotulo(spec, l)) };
   if (spec.kind === 'change' && d.values.length) {
     const hi = d.values[0]!;
     const lo = d.values[d.values.length - 1]!;
@@ -21,7 +44,7 @@ export function insightFor(spec: ChartSpec, d: SeriesData): string {
   }
   const valid = (a: number[]) => a.map((v, i) => [v, i] as const).filter(([v]) => !Number.isNaN(v));
   const nanCount = d.datasets ? d.datasets.reduce((a, s) => a + s.values.filter((v) => Number.isNaN(v)).length, 0) : d.values.filter((v) => Number.isNaN(v)).length;
-  const gap = nanCount ? ` Há ${nanCount} ponto(s) sem dado, que não foram tratados como zero.` : '';
+  const gap = nanCount && spec.agg === 'count' ? ` ${nanCount} combinação(ões) não têm nenhum registro.` : nanCount ? ` Há ${nanCount} ponto(s) sem dado, que não foram tratados como zero.` : '';
   if (d.datasets && spec.period && d.labels.length >= 2) {
     const ch = d.datasets.map((s) => {
       const pts = valid(s.values);
@@ -38,25 +61,36 @@ export function insightFor(spec: ChartSpec, d: SeriesData): string {
     tot.sort((a, b) => b.v - a.v);
     const all = tot.reduce((a, b) => a + b.v, 0) || 1;
     const lead = tot[0]!;
-    const pk = lead.peak ? ` Maior valor: ${br(lead.peak[0])} em ${d.labels[lead.peak[1]]}.` : '';
-    return `Maior total: ${lead.l} (${br(lead.v)}, ${br((lead.v / all) * 100)}% da soma das séries).${pk}${gap}`;
+    const pk = lead.peak ? ` Maior valor: ${vl(lead.peak[0])} em ${quem(d.labels, valid(d.datasets.find((s) => s.label === lead.l)!.values), lead.peak[0])[0]}.` : '';
+    const iguais = tot.filter((s) => Math.abs(s.v - lead.v) <= Math.abs(lead.v) * 1e-9);
+    if (iguais.length > 1) return `Maior total: ${quem(tot.map((s) => s.l), tot.map((s, i) => [s.v, i]), lead.v)[0]}, empatados (${vl(lead.v)} cada, ${br((lead.v / all) * 100)}% da soma das séries).${gap}`;
+    return `Maior total: ${lead.l} (${vl(lead.v)}, ${br((lead.v / all) * 100)}% da soma das séries).${pk}${gap}`;
   }
   const v = valid(d.values);
   if (!v.length) return 'Sem valores para este gráfico.';
   const sorted = [...v].sort((a, b) => b[0] - a[0]);
-  const total = v.reduce((a, [x]) => a + x, 0);
+  const total = v.reduce((a, [x]) => a + x, 0) + (d.fora?.soma ?? 0);
   const top = sorted[0]!;
   const low = sorted[sorted.length - 1]!;
-  if (spec.kind === 'line' || (spec.keepOrder && spec.kind !== 'donut')) {
-    const first = v[0]!;
-    const last = v[v.length - 1]!;
-    const delta = first[0] ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${br(((last[0] - first[0]) / first[0]) * 100)}%.` : '';
-    return `Pico: ${br(top[0])} em ${d.labels[top[1]]}; mínimo: ${br(low[0])} em ${d.labels[low[1]]}.${delta}${gap}`;
+  const [topo, empate] = quem(d.labels, v, top[0]);
+  const [base, empateMenor] = quem(d.labels, v, low[0]);
+  const cada = empate ? ' cada' : '';
+  if (spec.kind === 'hist') return `Mais comum: ${topo}${empate ? ', empatados' : ''} (${br(top[0])} registros${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}${cada}).`;
+  if (spec.kind === 'line' || (spec.keepOrder && spec.period && spec.kind !== 'donut')) {
+    if (v.length > 1 && top[0] === low[0]) return `O valor foi o mesmo em todos: ${vl(top[0])}.${gap}`;
+    // mês incompleto na ponta não entra na comparação, a mesma regra do título
+    const p = v.slice(parcial.inicio ? 1 : 0, parcial.fim ? -1 : undefined);
+    const [first, last] = p.length > 1 ? [p[0]!, p[p.length - 1]!] : [v[0]!, v[v.length - 1]!];
+    const delta = first[0] && spec.passo !== 'dia' ? ` De ${d.labels[first[1]]} a ${d.labels[last[1]]}: ${last[0] >= first[0] ? '+' : ''}${spec.unit === '%' ? `${br(last[0] - first[0])} pontos percentuais` : `${br(((last[0] - first[0]) / first[0]) * 100)}%`}.` : '';
+    return `Pico: ${vl(top[0])} em ${topo}; mínimo: ${vl(low[0])} em ${base}.${delta}${gap}`;
   }
   // média não se soma: “% do total” só faz sentido para soma e contagem
   const nome = spec.agg === 'ratio' ? 'taxa geral' : spec.agg === 'mean' ? 'média' : spec.agg === 'median' ? 'mediana' : spec.agg === 'min' ? 'mínimo' : spec.agg === 'max' ? 'máximo' : '';
-  if (nome) return `Maior ${nome}: ${d.labels[top[1]]} (${br(top[0])}); menor: ${d.labels[low[1]]} (${br(low[0])}).${gap}`;
-  return `Maior: ${d.labels[top[1]]} (${br(top[0])}, ${br((top[0] / (total || 1)) * 100)}% do total ${br(total)}); menor: ${d.labels[low[1]]} (${br(low[0])}).${gap}`;
+  const menor = `${base}${empateMenor ? ', empatados' : ''} (${vl(low[0])}${empateMenor ? ' cada' : ''})`;
+  if (nome && v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor (${nome}): ${vl(top[0])}.${gap}`;
+  if (nome) return `Maior ${nome}: ${topo}${empate ? ', empatados' : ''} (${vl(top[0])}${cada}); menor: ${menor}.${gap}`;
+  if (v.length > 1 && top[0] === low[0]) return `Todos têm o mesmo valor: ${vl(top[0])} (${br((top[0] / (total || 1)) * 100)}% do total ${vl(total)} cada um).${gap}`;
+  return `Maior: ${topo}${empate ? ', empatados' : ''} (${vl(top[0])}${cada}, ${br((top[0] / (total || 1)) * 100)}% do total ${vl(total)}${cada}); menor: ${menor}.${gap}`;
 }
 
 export const HOWTO_SHAPE: Record<string, string> = {

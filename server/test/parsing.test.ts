@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { zipSync, strToU8 } from 'fflate';
 import { describe, expect, it } from 'vitest';
 import { ImportError, parseKmlOrKmz } from '../src/parsing/index.js';
+import { parseCount } from '../src/parsing/fields.js';
 
 const sample = readFileSync(new URL('./fixtures/exemplo-ficticio.kml', import.meta.url));
 
@@ -87,6 +88,21 @@ describe('regras de domínio', () => {
     expect(r.features.filter((f) => f.duplicateOf !== null)).toHaveLength(1);
     expect(r.report.duplicates).toHaveLength(1);
   });
+  it('não marca como duplicata dois registros sem coordenadas', () => {
+    const body = `<Folder><name>Capturas</name><Placemark><name>a</name><ExtendedData><Data name="ID"><value>9</value></Data><Data name="Localidade"><value>V</value></Data></ExtendedData></Placemark><Placemark><name>b</name><ExtendedData><Data name="ID"><value>9</value></Data><Data name="Localidade"><value>V</value></Data></ExtendedData></Placemark></Folder>`;
+    const r = parseKmlOrKmz(kml(body));
+    expect(r.features).toHaveLength(2);
+    expect(r.report.duplicates).toHaveLength(0);
+    expect(r.features.every((f) => f.duplicateOf === null)).toBe(true);
+  });
+  it('descarta variações de dados pessoais sem confundir campos técnicos', () => {
+    const body = `<Folder><name>Capturas</name>${pt('c', { Localidade: 'Vila P', 'Nome da Localidade': 'Vila P', 'Nome do Morador': 'Fulano', 'Telefone do Proprietário': '1234' })}</Folder>`;
+    const r = parseKmlOrKmz(kml(body));
+    expect(r.report.droppedPersonalFields).toEqual(expect.arrayContaining(['Nome do Morador', 'Telefone do Proprietário']));
+    expect(r.features[0]!.localityRaw).toBe('Vila P');
+    expect(r.features[0]!.raw.originalValues).not.toHaveProperty('Nome do Morador');
+    expect(r.features[0]!.raw.originalValues).not.toHaveProperty('Telefone do Proprietário');
+  });
   it('não trava com datas, coordenadas e quantidades inválidas', () => {
     const body = `<Folder><name>Capturas</name>${pt('a', { Localidade: 'V', 'Data da captura': '31/02/2026', Quantidade: 'muitos' }, 'abc,def')}${pt('b', { Localidade: 'V' }, '-4.4,-40.9')}</Folder>`;
     const r = parseKmlOrKmz(kml(body));
@@ -94,6 +110,14 @@ describe('regras de domínio', () => {
     expect(codes).toEqual(expect.arrayContaining(['data_invalida', 'coordenada_invalida', 'quantidade_invalida', 'fora_da_area', 'sem_coordenadas']));
     expect(r.features[0]!.visitDate).toBeNull();
     expect(r.features[0]!.lat).toBeNull();
+  });
+});
+
+describe('contagens', () => {
+  it('interpreta milhar com ponto e decimal com vírgula', () => {
+    expect(parseCount('1.200')).toBe(1200);
+    expect(parseCount('12,5')).toBe(12.5);
+    expect(parseCount('7')).toBe(7);
   });
 });
 

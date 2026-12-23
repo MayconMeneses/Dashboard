@@ -110,7 +110,7 @@ function OrigemCard({ a, filters, onChange, fixedView, reportMode }: { a: Analyt
       {origRows.length === 0 ? <div className="notice info">Nenhum registro para estes filtros.</div> : (
         <>
           <BarChart
-            labels={origLabels} series={origSeries} unit="registros de captura" dimmed={origDim} onPick={origPick} thickness={9} rowHeight={reportMode ? (origRows.length > 6 ? 24 : 36) : origRows.length > 6 ? 34 : 44}
+            labels={origLabels} series={origSeries} unit="registros de captura" dimmed={origDim} onPick={reportMode ? undefined : origPick} thickness={9} rowHeight={reportMode ? (origRows.length > 6 ? 24 : 36) : origRows.length > 6 ? 34 : 44}
             extraTooltip={(i) => { const r = origRows[i]!; return `Campanha: ${r.posCaptura} positivo(s) de ${r.examCaptura} examinada(s) · PIT: ${r.posPit} de ${r.examPit}`; }}
             ariaLabel="Barras horizontais lado a lado: capturas em campanha e em PIT"
           />
@@ -131,7 +131,7 @@ interface Props {
 
 export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }: Props) {
   const q = filtersToQuery({ ...filters, layers: [] });
-  const { data, loading, error, reload } = useAsync(() => api.get<Analytics>(`/api/analytics?${q}`), [q, epoch]);
+  const { data, loading, stale, error, reload } = useAsync(() => api.get<Analytics>(`/api/analytics?${q}`), [q, epoch]);
   const [allLoc, setAllLoc] = useState(reportMode);
   const [covAll, setCovAll] = useState(reportMode);
   const [posAll, setPosAll] = useState(reportMode);
@@ -235,15 +235,19 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
   const maxHeat = Math.max(1, ...a.especieAmbiente.flatMap((r) => [r.intra, r.peri, r.intra_peri, r.nao_informado]));
 
   return (
-    <section aria-label="Análises" className="stack">
+    <section aria-label="Análises" className="stack" aria-busy={loading}>
       <div>
         <h2 style={{ marginBottom: 4 }}>Análises</h2>
         <p className="small muted" style={{ margin: 0 }}>
-          Todos os gráficos seguem os filtros acima. Cada gráfico ignora o filtro da própria dimensão, para você comparar e trocar a seleção com um clique. Contagens são de <strong>registros de captura</strong> (um registro pode ter mais de um inseto, mas o arquivo não informa a quantidade).
+          {reportMode
+            ? 'Todos os gráficos seguem os filtros ativos.'
+            : 'Todos os gráficos seguem os filtros acima. Cada gráfico ignora o filtro da própria dimensão, para você comparar e trocar a seleção com um clique.'}{' '}
+          Contagens são de <strong>registros de captura</strong> (um registro pode ter mais de um inseto, mas o arquivo não informa a quantidade).
         </p>
+        {stale && <p className="small muted" role="status" style={{ margin: '4px 0 0' }}>Atualizando dados…</p>}
       </div>
 
-      <div className="mini-kpis">
+      <div className={`mini-kpis${stale ? ' is-stale' : ''}`}>
         <div className="card"><div className="small muted">Capturas analisadas</div><div className="v">{formatNumber(a.resumo.capturas)}</div></div>
         <div className="card"><div className="small muted">Com resultado de exame</div><div className="v">{formatNumber(a.resumo.comResultado)}</div><div className="small muted">{pct(a.resumo.comResultado, a.resumo.capturas)} das capturas</div></div>
         <div className="card" title="Positivos ÷ (positivos + negativos). Só entra quem tem resultado."><div className="small muted">Positividade entre as examinadas</div><div className="v">{a.resumo.positividade === null ? 'Sem dado' : `${a.resumo.positividade.toLocaleString('pt-BR')}%`}</div><div className="small muted">{a.resumo.positivos} de {a.resumo.comResultado}</div></div>
@@ -251,18 +255,18 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
         <div className="card" title="Soma da 'Quantidade de Imóveis' informada nos pontos de localidade do arquivo"><div className="small muted">Imóveis nas localidades</div><div className="v">{a.resumo.imoveis === null ? 'Sem dado' : formatNumber(a.resumo.imoveis)}</div><div className="small muted">{a.resumo.localidadesComImoveis} localidades com esse dado</div></div>
       </div>
 
-      <div className="analytics-grid">
+      <div className={`analytics-grid${stale ? ' is-stale' : ''}`}>
         <ChartCard
           id="capturas-por-localidade"
           title="Capturas por localidade"
           unit="registros de captura"
           how="cada barra é uma localidade; o comprimento é o número de capturas e as cores mostram o resultado do exame. O número no fim da barra é o total."
-          hint="Clique em uma barra para filtrar o painel por aquela localidade; clique de novo para desfazer."
+          hint={reportMode ? undefined : 'Clique em uma barra para filtrar o painel por aquela localidade; clique de novo para desfazer.'}
           note={<>{NOTA_EXAME}{a.porLocalidade.length > 15 && !allLoc ? <span className="legend-extra">Mostrando as 15 localidades com mais capturas de {a.porLocalidade.length}.</span> : null}</>}
           table={examTable(a.porLocalidade, (i) => a.porLocalidade[i]!.name, 'Localidade')}
           wide
         >
-          <BarChart labels={locLabels} series={locSeries} unit="registros de captura" stacked totals dimmed={locDim} onPick={locPick} rowHeight={reportMode ? 19 : 24} ariaLabel="Barras horizontais: capturas por localidade e resultado do exame" />
+          <BarChart labels={locLabels} series={locSeries} unit="registros de captura" stacked totals dimmed={locDim} onPick={reportMode ? undefined : locPick} canPick={(i) => !!loc[i]?.key} rowHeight={reportMode ? 19 : 24} ariaLabel="Barras horizontais: capturas por localidade e resultado do exame" />
           {a.porLocalidade.length > 15 && <button className="small" onClick={() => setAllLoc((v) => !v)}>{allLoc ? 'Mostrar só as 15 primeiras' : `Mostrar todas as ${a.porLocalidade.length} localidades`}</button>}
         </ChartCard>
 
@@ -282,11 +286,11 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Espécies de triatomíneos encontradas"
           unit="registros de captura"
           how="cada barra é uma espécie; as cores mostram o resultado do exame para aquela espécie. A espécie é lida do nome do registro (ex.: “Brasiliensis”, “P. Lutzi”)."
-          hint="Clique em uma espécie para filtrar o painel."
+          hint={reportMode ? undefined : 'Clique em uma espécie para filtrar o painel.'}
           note={<>{NOTA_EXAME}<span className="legend-extra">“Não identificada” = registro sem espécie reconhecida no nome.</span></>}
           table={examTable(spRows, (i) => spRows[i]!.especie, 'Espécie')}
         >
-          <BarChart labels={spLabels} series={spSeries} unit="registros de captura" stacked totals dimmed={spDim} onPick={spPick} ariaLabel="Barras horizontais: capturas por espécie e resultado do exame" rowHeight={30} thickness={14} />
+          <BarChart labels={spLabels} series={spSeries} unit="registros de captura" stacked totals dimmed={spDim} onPick={reportMode ? undefined : spPick} ariaLabel="Barras horizontais: capturas por espécie e resultado do exame" rowHeight={30} thickness={14} />
         </ChartCard>
 
         <ChartCard
@@ -313,7 +317,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Positividade por localidade"
           unit="% de positivos entre as examinadas"
           how="para cada localidade: positivos ÷ (positivos + negativos), só com capturas que têm resultado de exame. O “n” é quantas foram examinadas naquela localidade."
-          hint="Clique em uma barra para filtrar por localidade."
+          hint={reportMode ? undefined : 'Clique em uma barra para filtrar por localidade.'}
           note={<>Cuidado com o n: 1 positivo em 1 exame dá 100%, e isso não significa muito. Localidades sem nenhum exame não aparecem. {posLoc.length > 15 && !posAll ? `Mostrando as 15 com maior positividade de ${posLoc.length}.` : ''}</>}
           table={{ head: ['Localidade', 'Positivos', 'Negativos', 'Examinadas (n)', 'Positividade (%)'], rows: posLoc.map((l) => [l.name, l.positivo, l.negativo, l.n, l.taxa]) }}
         >
@@ -324,7 +328,8 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
                 series={[{ label: 'Positividade', data: posLocShown.map((l) => l.taxa), color: COLORS.positivo! }]}
                 unit="% de positivos" percent totals suffix="%"
                 dimmed={(i) => !!filters.locality && posLocShown[i]?.key !== filters.locality}
-                onPick={(i) => onChange({ ...filters, locality: posLocShown[i]?.key === filters.locality ? undefined : posLocShown[i]?.key })}
+                onPick={reportMode ? undefined : (i) => { const key = posLocShown[i]?.key; if (!key) return; onChange({ ...filters, locality: key === filters.locality ? undefined : key }); }}
+                canPick={(i) => !!posLocShown[i]?.key}
                 extraTooltip={(i) => `${posLocShown[i]!.positivo} positivo(s) e ${posLocShown[i]!.negativo} negativo(s)`}
                 ariaLabel="Barras horizontais: positividade por localidade" rowHeight={24}
               />
@@ -338,11 +343,11 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Capturas ao longo do tempo"
           unit="registros de captura por mês"
           how="cada coluna é um mês (pela data de captura); as cores mostram o resultado do exame. O número no topo é o total do mês."
-          hint="Clique em um mês para filtrar o painel por esse período."
+          hint={reportMode ? undefined : 'Clique em um mês para filtrar o painel por esse período.'}
           note={<>Este gráfico mostra todos os meses, mesmo quando há filtro de período (o período escolhido fica em destaque). {a.semDataCaptura > 0 ? `${a.semDataCaptura} registro(s) sem data de captura não aparecem aqui.` : ''}</>}
           table={{ head: ['Mês', 'Positivo', 'Negativo', 'Sem resultado informado', 'Total'], rows: tl.map((m) => [m.mes, m.positivos, m.negativos, m.semResultado, m.capturas]) }}
         >
-          <BarChart labels={tlLabels} series={tlSeries} unit="registros de captura" horizontal={false} stacked totals dimmed={tlDim} onPick={tlPick} thickness={26} ariaLabel="Colunas: capturas por mês e resultado do exame" />
+          <BarChart labels={tlLabels} series={tlSeries} unit="registros de captura" horizontal={false} stacked totals dimmed={tlDim} onPick={reportMode ? undefined : tlPick} thickness={26} ariaLabel="Colunas: capturas por mês e resultado do exame" />
         </ChartCard>
 
         <ChartCard
@@ -350,14 +355,14 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Comparativo entre meses"
           unit="capturas por mês e % de positivos"
           how="as colunas comparam, mês a mês, as capturas feitas em campanha e as entregues/atendidas em PIT (eixo da esquerda). A linha vermelha é a positividade do mês (eixo da direita)."
-          hint="Clique em um mês para filtrar o painel por esse período. No balão, veja a variação em relação ao mês anterior."
+          hint={reportMode ? undefined : 'Clique em um mês para filtrar o painel por esse período. No balão, veja a variação em relação ao mês anterior.'}
           note={<>A positividade do mês só usa capturas com resultado; meses com poucos exames oscilam muito (a linha some quando não há nenhum exame). O mês corrente pode estar incompleto. Veja a variação mensal na tabela.</>}
           table={{ head: ['Mês', 'Campanha', 'PIT', 'Sem origem', 'Total', 'Variação vs mês anterior (%)', 'Examinadas (n)', 'Positivos', 'Positividade (%)'], rows: mesRows.map((m) => [m.mes, m.campanha, m.pit, m.semOrigem, m.capturas, m.variacao, m.exam, m.positivos, m.taxa]) }}
           wide
         >
           <ComboChart
             labels={tlLabels} bars={mesBars} line={mesLine} unit="registros de captura" unitRight="% de positivos"
-            dimmed={tlDim} onPick={tlPick}
+            dimmed={tlDim} onPick={reportMode ? undefined : tlPick}
             extraTooltip={(i) => { const m = mesRows[i]!; return `Total: ${m.capturas}${m.variacao === null ? '' : ` (${m.variacao > 0 ? '+' : ''}${m.variacao}% vs mês anterior)`} · ${m.exam} examinada(s)`; }}
             ariaLabel="Colunas e linha: capturas por mês e origem, com positividade mensal"
           />
@@ -368,7 +373,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Origem da captura"
           unit="registros de captura"
           how="mostra como o inseto chegou à vigilância: capturado pelos agentes na campanha ou entregue/atendido em um PIT (Posto de Informação de Triatomíneos). O número no centro é o total."
-          hint="Clique em uma fatia para filtrar."
+          hint={reportMode ? undefined : 'Clique em uma fatia para filtrar.'}
           note={<>Origem lida do campo “Campanha_Captura ou PIT” do arquivo.</>}
           table={{ head: ['Origem', 'Positivo', 'Negativo', 'Pendente', 'Não realizado', 'Exame não informado', 'Total'], rows: orig.map((r) => [OR_LABEL[r.chave] ?? r.chave, r.positivo, r.negativo, r.pendente, r.nao_realizado, r.nao_informado, r.total]) }}
         >
@@ -376,7 +381,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
             labels={orig.map((r) => OR_LABEL[r.chave]!)} values={orig.map((r) => r.total)} colors={orig.map((r) => OR_COLOR[r.chave]!)} unit="registros"
             centerText={String(orig.reduce((s, r) => s + r.total, 0))} centerSub="capturas"
             dimmed={(i) => filters.channel.length > 0 && !filters.channel.includes(orig[i]!.chave)}
-            onPick={(i) => { const k = orig[i]!.chave; if (k !== 'nao_informado') onChange({ ...filters, channel: toggle(filters.channel, k) }); }}
+            onPick={reportMode ? undefined : (i) => { const k = orig[i]!.chave; if (k !== 'nao_informado') onChange({ ...filters, channel: toggle(filters.channel, k) }); }}
             ariaLabel="Rosca: origem da captura (campanha ou PIT)"
           />
         </ChartCard>
@@ -386,7 +391,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Onde o inseto foi encontrado"
           unit="registros de captura"
           how="intradomicílio = dentro da casa; peridomicílio = no entorno (galinheiro, curral, depósitos). O número no centro é o total."
-          hint="Clique em uma fatia para filtrar."
+          hint={reportMode ? undefined : 'Clique em uma fatia para filtrar.'}
           note="Ambiente lido do campo “INTRA ou PERI”. Casas onde houve captura nos dois ambientes aparecem como “Intra e peridomicílio”."
           table={{ head: ['Ambiente', 'Positivo', 'Negativo', 'Pendente', 'Não realizado', 'Exame não informado', 'Total'], rows: amb.map((r) => [AM_LABEL[r.chave] ?? r.chave, r.positivo, r.negativo, r.pendente, r.nao_realizado, r.nao_informado, r.total]) }}
         >
@@ -394,7 +399,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
             labels={amb.map((r) => AM_LABEL[r.chave]!)} values={amb.map((r) => r.total)} colors={amb.map((r) => AM_COLOR[r.chave]!)} unit="registros"
             centerText={String(amb.reduce((s, r) => s + r.total, 0))} centerSub="capturas"
             dimmed={(i) => filters.environment.length > 0 && !filters.environment.includes(amb[i]!.chave)}
-            onPick={(i) => { const k = amb[i]!.chave; if (k !== 'nao_informado') onChange({ ...filters, environment: toggle(filters.environment, k) }); }}
+            onPick={reportMode ? undefined : (i) => { const k = amb[i]!.chave; if (k !== 'nao_informado') onChange({ ...filters, environment: toggle(filters.environment, k) }); }}
             ariaLabel="Rosca: ambiente da captura (intradomicílio ou peridomicílio)"
           />
         </ChartCard>
@@ -429,7 +434,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Capturas por 100 imóveis"
           unit="capturas ÷ imóveis × 100"
           how="compara localidades de tamanhos diferentes: o número de capturas dividido pelo número de imóveis da localidade (informado no arquivo), vezes 100."
-          hint="Clique em uma barra para filtrar por localidade."
+          hint={reportMode ? undefined : 'Clique em uma barra para filtrar por localidade.'}
           note="Só entram localidades com a “Quantidade de Imóveis” informada no arquivo. Valores altos em localidades pequenas podem vir de poucas capturas."
           table={{ head: ['Localidade', 'Capturas', 'Imóveis', 'Capturas por 100 imóveis'], rows: cov.map((l) => [l.name, l.total, l.imoveis, l.capturasPor100Imoveis]) }}
         >
@@ -440,7 +445,8 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
                 series={[{ label: 'Capturas por 100 imóveis', data: covShown.map((l) => l.capturasPor100Imoveis ?? 0), color: '#7c3aed' }]}
                 unit="capturas por 100 imóveis" totals
                 dimmed={(i) => !!filters.locality && covShown[i]?.key !== filters.locality}
-                onPick={(i) => onChange({ ...filters, locality: covShown[i]?.key === filters.locality ? undefined : covShown[i]?.key })}
+                onPick={reportMode ? undefined : (i) => { const key = covShown[i]?.key; if (!key) return; onChange({ ...filters, locality: key === filters.locality ? undefined : key }); }}
+                canPick={(i) => !!covShown[i]?.key}
                 extraTooltip={(i) => `${covShown[i]!.total} captura(s) em ${covShown[i]!.imoveis} imóveis`}
                 ariaLabel="Barras horizontais: capturas por 100 imóveis" rowHeight={24}
               />
@@ -454,7 +460,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Espécie × ambiente (mapa de calor)"
           unit="registros de captura"
           how="cada célula é o número de capturas de uma espécie (linha) em um ambiente (coluna). Quanto mais escura a célula, mais capturas."
-          hint="Clique em uma célula para filtrar por aquela espécie e ambiente."
+          hint={reportMode ? undefined : 'Clique em uma célula para filtrar por aquela espécie e ambiente.'}
           note="Mostra onde cada espécie é mais encontrada: dentro de casa (intra) ou no entorno (peri)."
           table={{ head: ['Espécie', 'Intradomicílio', 'Peridomicílio', 'Intra e peridomicílio', 'Não informado', 'Total'], rows: a.especieAmbiente.map((r) => [r.especie, r.intra, r.peri, r.intra_peri, r.nao_informado, r.total]) }}
           noPng
@@ -469,12 +475,13 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
                     {(['intra', 'peri', 'intra_peri', 'nao_informado'] as const).map((k) => {
                       const v = r[k];
                       const active = filters.species.includes(r.especie) && filters.environment.includes(k);
+                      const selectable = !reportMode && k !== 'nao_informado' && r.especie !== 'Não identificada';
                       return (
                         <td
-                          key={k} className="cell" tabIndex={k === 'nao_informado' || r.especie === 'Não identificada' ? -1 : 0} role="button"
+                          key={k} className="cell" tabIndex={selectable ? 0 : -1} role={selectable ? 'button' : undefined}
                           aria-label={`${r.especie}, ${AM_LABEL[k]}: ${v} captura(s)`}
-                          style={{ background: v === 0 ? 'transparent' : `color-mix(in srgb, #0f766e ${Math.round(12 + (v / maxHeat) * 78)}%, transparent)`, color: v / maxHeat > 0.55 ? '#fff' : 'inherit', outline: active ? '2px solid var(--focus)' : undefined }}
-                          onClick={() => { if (k === 'nao_informado' || r.especie === 'Não identificada') return; onChange(active ? { ...filters, species: filters.species.filter((s) => s !== r.especie), environment: filters.environment.filter((e) => e !== k) } : { ...filters, species: [r.especie], environment: [k] }); }}
+                          style={{ background: v === 0 ? 'transparent' : `color-mix(in srgb, #0f766e ${Math.round(12 + (v / maxHeat) * 78)}%, transparent)`, color: v / maxHeat > 0.55 ? '#fff' : 'inherit', outline: active ? '2px solid var(--focus)' : undefined, cursor: selectable ? 'pointer' : 'default' }}
+                          onClick={() => { if (!selectable) return; onChange(active ? { ...filters, species: filters.species.filter((s) => s !== r.especie), environment: filters.environment.filter((e) => e !== k) } : { ...filters, species: [r.especie], environment: [k] }); }}
                           onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); (e.currentTarget as HTMLElement).click(); } }}
                         >{v === 0 ? '·' : v}</td>
                       );
@@ -492,7 +499,7 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
           title="Postos de Informação de Triatomíneos (PITs)"
           unit="PITs cadastrados"
           how="lista os PITs do arquivo, com a unidade, a zona (urbana ou rural) e a localidade onde ficam. Os endereços não aparecem."
-          hint="Clique em uma linha para filtrar por localidade."
+          hint={reportMode ? undefined : 'Clique em uma linha para filtrar por localidade.'}
           note="Dados dos pontos da pasta “pits” do KML."
           table={{ head: ['PIT', 'Unidade', 'Zona', 'Localidade'], rows: a.pits.map((p) => [p.nome, p.unidade, p.zona, p.localidade]) }}
           noPng wide
@@ -502,13 +509,16 @@ export function AnalyticsPanel({ filters, epoch, onChange, reportMode = false }:
               <table>
                 <thead><tr><th>PIT</th><th>Unidade</th><th>Zona</th><th>Localidade</th></tr></thead>
                 <tbody>
-                  {a.pits.map((p) => (
-                    <tr key={p.nome} tabIndex={p.localityKey ? 0 : -1} style={{ cursor: p.localityKey ? 'pointer' : 'default' }}
-                      onClick={() => p.localityKey && onChange({ ...filters, locality: p.localityKey === filters.locality ? undefined : p.localityKey })}
-                      onKeyDown={(e) => e.key === 'Enter' && p.localityKey && onChange({ ...filters, locality: p.localityKey })}>
-                      <td>{p.nome}</td><td>{p.unidade ?? '—'}</td><td>{p.zona ?? '—'}</td><td>{p.localidade ?? '—'}</td>
-                    </tr>
-                  ))}
+                  {a.pits.map((p) => {
+                    const clickable = !reportMode && !!p.localityKey;
+                    const pick = () => clickable && onChange({ ...filters, locality: p.localityKey === filters.locality ? undefined : p.localityKey ?? undefined });
+                    return (
+                      <tr key={p.nome} tabIndex={clickable ? 0 : -1} style={{ cursor: clickable ? 'pointer' : 'default' }} onClick={pick}
+                        onKeyDown={(e) => e.key === 'Enter' && pick()}>
+                        <td>{p.nome}</td><td>{p.unidade ?? '—'}</td><td>{p.zona ?? '—'}</td><td>{p.localidade ?? '—'}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

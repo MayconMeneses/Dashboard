@@ -36,6 +36,7 @@ export function registerManualRoutes(app: FastifyInstance, db: Db): void {
     if (d.getTime() > Date.now() + 86_400_000) throw new ServiceError(400, 'data_futura', 'A data da visita não pode estar no futuro.');
     if ((p.data.lat === undefined) !== (p.data.lng === undefined)) throw new ServiceError(400, 'coordenada_incompleta', 'Informe latitude e longitude juntas, ou nenhuma.');
     const key = normalizeName(p.data.locality);
+    if (!key) throw new ServiceError(400, 'localidade_invalida', 'Informe uma localidade com pelo menos uma letra ou número.');
     // Usa a grafia já existente da localidade quando houver
     const known = db.prepare('SELECT locality_raw FROM features f JOIN imports i ON i.id = f.import_id WHERE i.status = \'active\' AND f.locality_key = ? LIMIT 1').get(key) as { locality_raw: string } | undefined;
     const r = db

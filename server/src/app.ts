@@ -18,7 +18,7 @@ import { ServiceError } from './services/importer.js';
 const loginBody = z.object({ username: z.string().min(1).max(60), password: z.string().min(1).max(200) });
 
 export function buildApp(db: Db, cfg: Config): FastifyInstance {
-  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024 });
+  const app = Fastify({ logger: false, bodyLimit: 1024 * 1024, trustProxy: cfg.trustProxy });
   void app.register(fastifyCookie);
   void app.register(fastifyMultipart, { limits: { fileSize: cfg.maxUploadBytes, files: 1, fields: 5 } });
 
@@ -55,6 +55,14 @@ export function buildApp(db: Db, cfg: Config): FastifyInstance {
 
   // --- autenticação ---
   const attempts = new Map<string, { n: number; until: number }>();
+  const pruneAttempts = (now: number) => {
+    for (const [k, v] of attempts) if (v.until <= now) attempts.delete(k);
+    while (attempts.size >= 1000) {
+      const oldest = attempts.keys().next().value as string | undefined;
+      if (oldest === undefined) break;
+      attempts.delete(oldest);
+    }
+  };
   app.post('/api/auth/login', async (req, reply) => {
     const body = loginBody.safeParse(req.body);
     if (!body.success) return reply.code(400).send({ error: 'dados_invalidos', message: 'Informe usuário e senha.' });
@@ -66,7 +74,9 @@ export function buildApp(db: Db, cfg: Config): FastifyInstance {
       | undefined;
     const ok = u ? verifyPassword(body.data.password, u.password_hash) && u.active === 1 : (verifyPassword(body.data.password, 'scrypt$00$00'), false);
     if (!ok || !u) {
-      attempts.set(key, { n: (a && a.until > Date.now() ? a.n : 0) + 1, until: Date.now() + 15 * 60_000 });
+      const now = Date.now();
+      pruneAttempts(now);
+      attempts.set(key, { n: (a && a.until > now ? a.n : 0) + 1, until: now + 15 * 60_000 });
       audit(db, null, 'login_falhou', body.data.username.slice(0, 60));
       return reply.code(401).send({ error: 'credenciais_invalidas', message: 'Usuário ou senha incorretos.' });
     }
@@ -96,13 +106,24 @@ export function buildApp(db: Db, cfg: Config): FastifyInstance {
     };
   });
 
+  let boundaryCache: { mtimeMs: number; size: number; body: { geojson: unknown; source: string | null } } | undefined;
   app.get('/api/boundary', async (req, reply) => {
     if (!requireUser(req, reply)) return;
-    if (!cfg.boundaryFile || !existsSync(cfg.boundaryFile) || statSync(cfg.boundaryFile).size > 8 * 1024 * 1024) return { geojson: null, source: null };
+    if (!cfg.boundaryFile || !existsSync(cfg.boundaryFile)) return { geojson: null, source: null };
     try {
-      const g = JSON.parse(readFileSync(cfg.boundaryFile, 'utf8')) as { type?: string };
-      const ok = ['FeatureCollection', 'Feature', 'Polygon', 'MultiPolygon'].includes(g.type ?? '');
-      return ok ? { geojson: g, source: cfg.boundarySource } : { geojson: null, source: null };
+      const st = statSync(cfg.boundaryFile);
+      if (st.size > 8 * 1024 * 1024) return { geojson: null, source: null };
+      if (!boundaryCache || boundaryCache.mtimeMs !== st.mtimeMs || boundaryCache.size !== st.size) {
+        let body: { geojson: unknown; source: string | null } = { geojson: null, source: null };
+        try {
+          const g = JSON.parse(readFileSync(cfg.boundaryFile, 'utf8')) as { type?: string };
+          if (['FeatureCollection', 'Feature', 'Polygon', 'MultiPolygon'].includes(g.type ?? '')) body = { geojson: g, source: cfg.boundarySource };
+        } catch {
+          /* conteúdo inválido: devolve vazio e mantém em cache até o arquivo mudar */
+        }
+        boundaryCache = { mtimeMs: st.mtimeMs, size: st.size, body };
+      }
+      return boundaryCache.body;
     } catch {
       return { geojson: null, source: null };
     }

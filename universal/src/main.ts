@@ -11,6 +11,13 @@ import { acceptAttr } from './formats.js';
 import { printCharts, setChartMode } from './design/chartTheme.js';
 import { PALETTE } from './design/palette.js';
 import { $, download, el } from './app/dom.js';
+import { mostrarCobertura } from './app/cobertura.js';
+import { itemDeAviso, notasDeGrafia } from './app/avisos.js';
+import { mostrarGuia, organizar } from './app/destaque.js';
+import { fmtMetric, indicadoresProprios } from './app/metricas.js';
+import { semanticProfile } from './analytics/semantic.js';
+import { fmtNum } from './analytics/format.js';
+import { comNomes, exibir, maiuscula, nomear, unidadeDoGrafico, unidades, valorDe } from './analytics/nomes.js';
 import { columnInfo, filterNote } from './app/colsInfo.js';
 import { filtrarPorRotulo } from './app/filtro.js';
 import { filtrarPorTexto } from './app/busca.js';
@@ -20,6 +27,13 @@ import type { PainelCtx } from './app/painelCtx.js';
 import { initPainel, renderPainel } from './app/painelFiltros.js';
 import { initBusca, renderChips, renderPeriodo, syncBusca } from './app/topo.js';
 import { cellText, TYPE_NAMES } from './app/format.js';
+import { escolherForma } from './analytics/forma.js';
+import { mesesParciais } from './analytics/conclusao.js';
+import { mesBr } from './analytics/insights.js';
+import { conferirLegado } from './app/legado.js';
+import { explicar, POR_QUE } from './analytics/explicacao.js';
+import { explicarCartao } from './app/explicaCartao.js';
+import { ligarMenuExportar } from './app/menuExportar.js';
 import { initShell } from './app/shell.js';
 import { clearPending, handleFiles, initImport, startFile } from './app/importFlow.js';
 import { renderJoinPanel } from './app/joinPanel.js';
@@ -37,9 +51,9 @@ import { buildXlsx } from './xlsx.js';
 import { applyMerges } from './similar.js';
 import { filterByDate, pageOf, sortRows } from './tableview.js';
 import type { SortDir } from './tableview.js';
-import { compatibleStyles, toPercent, toPareto } from './shapes.js';
+import { toPercent, toPareto } from './shapes.js';
 import { chartData, clickFilters, HOW_TO, HOWTO_SHAPE, insightFor, kpis, qualityAlerts, rateData, rateInsight, suggestCharts } from './suggest.js';
-import type { ChartSpec, ColProfile, ColType, Dataset, JoinSpec, Table } from './types.js';
+import type { ChartSpec, ColProfile, ColType, Dataset, JoinSpec, Table, Alert } from './types.js';
 
 Chart.register(...registerables);
 pdfjs.GlobalWorkerOptions.workerPort = new PdfWorker();
@@ -69,6 +83,7 @@ let lastKpiProf: ColProfile[] = [];
 let lastSpecs: ChartSpec[] = [];
 let renames: Record<string, string> = {};
 let units: Record<string, string> = {};
+let uni = { de: {} as Record<string, string>, criterios: [] as string[] };
 let metrics: Metric[] = [];
 /** configuração a reaplicar ao próximo arquivo (projeto aberto ou "Atualizar dados") */
 let carry: { state: ProjectState; oldTable?: Table; label: string } | null = null;
@@ -155,18 +170,20 @@ const pickLabel = (spec: ChartSpec, rotulo: string) =>
   });
 
 function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
-  let spec = spec0;
+  let spec: ChartSpec = { ...spec0, unit: unidadeDoGrafico(spec0, uni.de) };
+  const base = { titulo: spec0.title, colunas: t.columns, score: spec0.score };
+  const nm = (c: string) => exibir(c, t.columns);
   const card = el('div', { className: 'chart' });
   const x = el('button', { className: 'x', type: 'button', title: 'Remover este gráfico', ariaLabel: 'Remover este gráfico' }, '✕');
   x.onclick = () => {
     removed.add(spec.id);
     render();
   };
-  card.append(el('header', {}, el('h3', {}, spec.title), x), el('p', {}, spec.description));
+  card.append(el('header', {}, el('h3', {}, spec.title), x), el('p', { className: 'desc' }, spec.description));
 
   const rc = { card, spec, t, host, forced, basemap, onBasemap: (b: 'esri' | 'none') => ((basemap = b), render()), rerender: render };
   const byKind = registry.forKind(spec.kind)?.(rc);
-  if (byKind) return byKind;
+  if (byKind) return explicarCartao(byKind, explicar(spec, t, spec.kind), base, { porQue: spec.why ?? POR_QUE[spec.kind] ?? '', comoLer: spec.howTo ?? HOW_TO[spec.kind] ?? '' });
   let periodPick: HTMLElement | null = null;
   if (spec.kind === 'part' && spec.part && !spec.part.all && spec.x) {
     // rosca de um período: o usuário escolhe qual
@@ -180,7 +197,7 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     };
     periodPick = el('p', { className: 'rate-pick' }, `${spec.x}: `, sel);
   }
-  const d = chartData(t, spec);
+  const d = comNomes(spec, chartData(t, spec), t.columns);
   if (!d.labels.length) {
     card.append(el('p', {}, 'Sem dados suficientes para este gráfico.'));
     return card;
@@ -195,34 +212,28 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
     card.append(el('p', { className: 'rate-pick' }, 'Positividade: ', sel, el('span', { className: 'muted' }, ' ' + rate.explain)));
   }
   // escolha do desenho: o sistema recomenda (regras em shapes.ts) e o usuário pode trocar por alternativas compatíveis
-  let shape: string = spec.kind === 'pivot' ? (spec.style ?? 'bar') : spec.kind === 'part' && !spec.part?.all ? 'donut' : spec.kind === 'profile' ? 'radar' : spec.kind === 'change' ? 'hbar' : spec.kind;
-  let why = spec.why ?? '';
-  if ((spec.kind === 'pivot' || spec.period) && !spec.rate) {
-    const opts = compatibleStyles({ ordered: !!spec.keepOrder || !!spec.period, preferBars: !!spec.period, series: d.datasets?.length ?? 0, labels: d.labels.length, positive: [...d.values, ...(d.datasets ?? []).flatMap((s) => s.values)].every((v) => Number.isNaN(v) || v >= 0) });
-    const rec = opts.find((o) => o.recommended) ?? opts[0]!;
-    const chosen = opts.find((o) => o.style === styleChoice[spec.id]) ?? (spec.style && spec.style !== rec.style && spec.lockStyle ? opts.find((o) => o.style === spec.style) : undefined) ?? rec;
-    shape = chosen.style;
-    why = `${chosen.recommended ? 'Recomendado pelo sistema: ' : ''}${chosen.why}`;
-    if (opts.length > 1) {
-      const sel = el('select', { ariaLabel: 'Tipo de gráfico' }, ...opts.map((o) => el('option', { value: o.style, selected: o.style === chosen.style }, o.label + (o.recommended ? ' · recomendado' : ''))));
-      sel.onchange = () => {
-        styleChoice[spec.id] = sel.value;
-        render();
-      };
-      card.append(el('p', { className: 'rate-pick' }, 'Tipo de gráfico: ', sel));
-    }
+  const { shape, why, opcoes } = escolherForma(spec, d, styleChoice[spec.id]);
+  if (opcoes.length > 1) {
+    const sel = el('select', { ariaLabel: 'Tipo de gráfico' }, ...opcoes.map((o) => el('option', { value: o.style, selected: o.style === shape }, o.label + (o.recommended ? ' · recomendado' : ''))));
+    sel.onchange = () => {
+      styleChoice[spec.id] = sel.value;
+      render();
+    };
+    card.append(el('p', { className: 'rate-pick' }, 'Tipo de gráfico: ', sel));
   }
   if (periodPick) card.append(periodPick);
-  const insight = insightFor(spec, d) + (rate ? ' ' + rateInsight(rate) : '');
+  const insight = insightFor(spec, d, mesesParciais(spec, t)) + (rate ? ' ' + rateInsight(rate) : '');
   card.append(el('p', { className: 'insight' }, el('b', {}, 'Destaque: '), insight));
-  card.append(el('details', { className: 'howto' }, el('summary', {}, 'Por que este gráfico e como ler'), el('p', {}, el('b', {}, 'Por que: '), why || 'Escolhido pelo tipo dos dados.'), ...(spec.reasons?.length ? [el('ul', {}, ...spec.reasons.map((r) => el('li', {}, r)))] : []), el('p', {}, el('b', {}, 'Como ler: '), HOWTO_SHAPE[shape] ?? spec.howTo ?? HOW_TO[spec.kind] ?? '')));
-
+  const leitura = { porQue: why || POR_QUE[shape] || 'Escolhido pelo tipo dos dados.', comoLer: HOWTO_SHAPE[shape] ?? spec.howTo ?? HOW_TO[spec.kind] ?? '' };
+  card.append(el('details', { className: 'howto' }, el('summary', {}, 'Sobre este gráfico'), el('p', {}, el('b', {}, 'Por que: '), leitura.porQue), ...(spec.reasons?.length ? [el('ul', {}, ...spec.reasons.map((r) => el('li', {}, r)))] : [])));
+  explicarCartao(card, explicar(spec, t, shape, d), base, leitura);
   const byShape = registry.forShape(shape)?.({ ...rc, d });
   if (byShape) return byShape;
 
   const canvas = el('canvas', { role: 'img', ariaLabel: `${spec.title}. ${insight}` });
   card.append(el('div', { className: 'box' }, canvas));
-  card.append(dataAlt(d.labels, d.datasets ?? [{ label: spec.y ?? 'Valor', values: d.values }], spec.x && clickFilters(spec) ? (l) => pickLabel(spec, l) : undefined));
+  const vl = valorDe(spec, fmtNum);
+  card.append(dataAlt(d.labels, d.datasets?.map((s) => ({ ...s, label: nm(s.label) })) ?? [{ label: spec.y ? nm(spec.y) : 'Registros', values: d.values }], spec.x && clickFilters(spec) ? (l) => pickLabel(spec, l) : undefined, (v, i) => (d.datasets?.[i]?.line ? fmtNum(v) : vl(v))));
   const donut = shape === 'donut';
   const horizontal = shape === 'hbar';
   const percent = shape === 'percent';
@@ -230,31 +241,34 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
   const isLine = shape === 'line' || shape === 'area';
   const radar = shape === 'radar';
   const pareto = shape === 'pareto';
-  const base = percent ? toPercent(d) : d;
+  const des = percent ? toPercent(d) : d;
   const overlay = d.datasets?.find((s) => s.line);
-  let labels = base.labels;
+  let labels = des.labels;
   let datasets: object[];
   const colorOf = (i: number) => PALETTE[i % PALETTE.length]!;
   if (pareto) {
     const p = toPareto(d);
     labels = p.labels;
     datasets = [
-      { type: 'bar', label: spec.y ?? 'Valor', data: p.values, backgroundColor: PALETTE[0], order: 1 },
+      { type: 'bar', label: spec.y ? nm(spec.y) : 'Registros', data: p.values, backgroundColor: PALETTE[0], order: 1 },
       { type: 'line', label: '% acumulado', data: p.cumulative, yAxisID: 'y1', borderColor: '#D55E00', backgroundColor: '#D55E00', borderWidth: 3, pointRadius: 3, tension: 0.15, order: -1 },
     ];
-  } else if (base.datasets) {
-    const sets = radar ? [...base.datasets].sort((x, y) => y.values.reduce((a, v) => a + (Number.isNaN(v) ? 0 : v), 0) - x.values.reduce((a, v) => a + (Number.isNaN(v) ? 0 : v), 0)).slice(0, 6) : base.datasets;
-    datasets = sets.map((s, i) => (s.line ? { type: 'line', label: s.label, data: s.values.map((v) => (Number.isNaN(v) ? null : v)), yAxisID: 'y1', borderColor: '#882255', backgroundColor: '#882255', borderWidth: 3, pointRadius: 5, tension: 0, spanGaps: false, order: -1 } : { label: s.label, data: s.values.map((v) => (Number.isNaN(v) ? null : v)), backgroundColor: radar || shape === 'area' ? colorOf(i) + '55' : colorOf(i), borderColor: colorOf(i), tension: labels.length <= 24 ? 0 : 0.25, pointRadius: isLine || radar ? 4 : 0, borderWidth: isLine || radar ? 2 : 0, fill: shape === 'area' || radar, spanGaps: false }));
+  } else if (des.datasets) {
+    const sets = radar ? [...des.datasets].sort((x, y) => y.values.reduce((a, v) => a + (Number.isNaN(v) ? 0 : v), 0) - x.values.reduce((a, v) => a + (Number.isNaN(v) ? 0 : v), 0)).slice(0, 6) : des.datasets;
+    datasets = sets.map((s, i) => (s.line ? { type: 'line', label: nm(s.label), data: s.values.map((v) => (Number.isNaN(v) ? null : v)), yAxisID: 'y1', borderColor: '#882255', backgroundColor: '#882255', borderWidth: 3, pointRadius: 5, tension: 0, spanGaps: false, order: -1 } : { label: nm(s.label), data: s.values.map((v) => (Number.isNaN(v) ? null : v)), backgroundColor: radar || shape === 'area' ? colorOf(i) + '55' : colorOf(i), borderColor: colorOf(i), tension: labels.length <= 24 ? 0 : 0.25, pointRadius: isLine || radar ? 4 : 0, borderWidth: isLine || radar ? 2 : 0, fill: shape === 'area' || radar, spanGaps: false }));
   } else {
-    datasets = [{ label: spec.y ?? 'Registros', data: base.values.map((v) => (Number.isNaN(v) ? null : v)), backgroundColor: donut ? labels.map((_, i) => colorOf(i)) : shape === 'area' ? PALETTE[0] + '55' : PALETTE[0], borderColor: donut ? '#ffffff' : PALETTE[0], tension: 0.25, fill: shape === 'area', barThickness: horizontal ? 14 : undefined, spanGaps: false }];
+    datasets = [{ label: spec.y ? nm(spec.y) : 'Registros', data: des.values.map((v) => (Number.isNaN(v) ? null : v)), backgroundColor: donut ? labels.map((_, i) => colorOf(i)) : shape === 'area' ? PALETTE[0] + '55' : PALETTE[0], borderColor: donut ? '#ffffff' : PALETTE[0], tension: 0.25, fill: shape === 'area', barThickness: horizontal ? 14 : undefined, spanGaps: false }];
   }
   if (rate) datasets.push({ type: 'line', label: rate.name, data: rate.values.map((v) => (Number.isNaN(v) ? null : v)), yAxisID: 'y1', borderColor: '#D55E00', backgroundColor: '#D55E00', borderWidth: 3, pointRadius: 4, tension: 0.2, spanGaps: false, order: -1 });
+  // até 25 itens todos os nomes aparecem; barras deitadas ganham altura para isso
+  const nomes = !isLine && labels.length <= 25 ? { autoSkip: false } : {};
+  if (horizontal && labels.length > 12) canvas.parentElement!.style.height = `${labels.length * 20 + 40}px`;
   const type = radar ? 'radar' : isLine ? 'line' : donut ? 'doughnut' : 'bar';
-  const fmt = (v: number, pct: boolean) => (pct ? `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(v)}%` : new Intl.NumberFormat('pt-BR').format(v));
+  const fmt = (v: number, pct: boolean) => (pct ? `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(v)}%` : vl(v));
   charts.push(
     new Chart(canvas, {
       type,
-      data: { labels, datasets: datasets as never },
+      data: { labels: labels.map(mesBr), datasets: datasets as never },
       options: {
         indexAxis: horizontal ? 'y' : 'x',
         responsive: true,
@@ -284,7 +298,7 @@ function drawChart(spec0: ChartSpec, t: Table): HTMLElement {
             },
           },
         },
-        scales: donut || radar ? (radar ? { r: { beginAtZero: true } } : {}) : { x: { stacked, ...(horizontal ? { beginAtZero: true } : {}) }, y: { stacked, beginAtZero: true, ...(percent ? { max: 100, ticks: { callback: (v: string | number) => `${v}%` } } : {}) }, ...(rate || pareto || overlay ? { y1: { position: 'right', min: 0, ...(overlay ? {} : { max: 100 }), grid: { drawOnChartArea: false }, ticks: { callback: (v: string | number) => `${v}%` }, title: { display: true, text: pareto ? '% acumulado' : overlay ? overlay.label : 'Positividade (%)' } } } : {}) },
+        scales: donut || radar ? (radar ? { r: { beginAtZero: true } } : {}) : { x: { stacked, ...(horizontal ? { beginAtZero: true } : { ticks: nomes }) }, y: { stacked, beginAtZero: true, ...(horizontal ? { ticks: nomes } : {}), ...(percent ? { max: 100, ticks: { callback: (v: string | number) => `${v}%` } } : {}) }, ...(rate || pareto || overlay ? { y1: { position: 'right', min: 0, ...(overlay ? {} : { max: 100 }), grid: { drawOnChartArea: false }, ticks: { callback: (v: string | number) => `${v}%` }, title: { display: true, text: pareto ? '% acumulado' : overlay ? overlay.label : 'Positividade (%)' } } } : {}) },
       },
     }),
   );
@@ -298,59 +312,30 @@ function render() {
   const t = view();
   const prof = profileTable(full, forced);
   lastProf = prof;
+  uni = unidades(full, prof, semanticProfile(full, prof, forced), units);
   $('ttl').textContent = full.title ?? full.name;
   $('ctx').textContent = full.context ?? '';
-  const alerts = qualityAlerts(full, prof, currentLoc());
+  const alerts = [...qualityAlerts(full, prof, currentLoc()), ...uni.criterios.map((text): Alert => ({ level: 'info', text }))];
   renderChips(appCtx);
-  const mergeNotes = Object.entries(merges).map(([col, map]) => {
-    const li = el('li', { className: 'info' }, `Em “${col}”, grafias unificadas por você: ${Object.entries(map).map(([a, b]) => `“${a}” → “${b}”`).join(', ')}. `);
-    const undo = el('button', { type: 'button', className: 'mini' }, 'Desfazer');
-    undo.onclick = () => {
-      const { [col]: _gone, ...rest } = merges;
-      void _gone;
-      merges = rest;
-      render();
-    };
-    li.append(undo);
-    return li;
-  });
-  $('alerts').replaceChildren(
-    ...mergeNotes,
-    ...alerts.map((a) => {
-      const li = el('li', { className: a.level }, a.text);
-      if (a.merge) {
-        const mg = a.merge;
-        const b = el('button', { type: 'button', className: 'mini' }, `Juntar como “${mg.to}”`);
-        b.onclick = () => {
-          merges = { ...merges, [mg.col]: { ...(merges[mg.col] ?? {}), ...Object.fromEntries(mg.values.filter((v) => v !== mg.to).map((v) => [v, mg.to])) } };
-          render();
-        };
-        li.append(' ', b);
-      }
-      return li;
-    }),
-  );
-  ($('alertsBox') as HTMLElement).hidden = !alerts.length && !mergeNotes.length;
+  const notas = notasDeGrafia(merges, (m) => ((merges = m), render()));
+  $('alerts').replaceChildren(...notas, ...alerts.map((a) => itemDeAviso(a, merges, (m) => ((merges = m), render()))));
+  ($('alertsBox') as HTMLElement).hidden = !alerts.length && !notas.length;
   renderPeriodo(prof, appCtx);
-  const metricKpis = metrics.flatMap((mt) => {
-    try {
-      const c = compileFormula(mt.formula, full.columns);
-      return c.aggregate ? [{ label: mt.name, value: fmtMetric(evalAggregate(c, t.rows), mt.unit), hint: `Fórmula: ${mt.formula}` }] : [];
-    } catch {
-      return [];
-    }
-  });
+  const metricKpis = indicadoresProprios(metrics, full.columns, t);
   // tipos vêm da tabela inteira; soma, média e período acompanham as linhas filtradas
   lastKpiProf = t.rows.length === full.rows.length ? prof : profileTable(t, Object.fromEntries(prof.map((p) => [p.name, p.type])));
   const note = Object.keys(filters).length ? filterNote(prof, lastKpiProf) : null;
   $('chips').querySelector('.filter-note')?.remove();
   if (note) $('chips').append(note);
-  $('kpis').replaceChildren(...[...kpis(t, lastKpiProf), ...metricKpis].map((k) => el('div', { className: 'kpi', title: k.hint ?? '' }, el('b', {}, k.value), el('span', {}, k.label))));
+  $('kpis').replaceChildren(...[...kpis(t, lastKpiProf, uni.de), ...metricKpis].map((k) => el('div', { className: 'kpi', title: k.hint ?? '' }, el('b', {}, k.value), el('span', {}, maiuscula(nomear(k.label, t.columns, true))))));
   renderMetrics(full, t);
   renderTools();
   const specs = suggestCharts(full, prof, Number(($('level') as HTMLSelectElement).value)).filter((s) => !removed.has(s.id));
   lastSpecs = specs;
-  $('charts').replaceChildren(...(full.noCharts ? [el('div', { className: 'card' }, el('p', {}, 'Sem gráficos: este documento não tem tabelas com colunas alinhadas, só texto. O texto extraído está na tabela abaixo; para gráficos, use o arquivo original em Excel ou CSV.'))] : [...aplicarOrdem(specs, chartOrder).map((s) => comId(drawChart(s, t), s.id)), ...[explorerCard(full, prof, forced, (s) => drawChart(s, t), render)].filter((c): c is HTMLElement => c != null)]));
+  mostrarCobertura(full, prof, specs, dataset, table);
+  const cartoes = full.noCharts ? [] : organizar(aplicarOrdem(specs, chartOrder).map((s) => comId(drawChart(s, t), s.id)), chartOrder.length > 0);
+  $('charts').replaceChildren(...(full.noCharts ? [el('div', { className: 'card' }, el('p', {}, 'Sem gráficos: este documento não tem tabelas com colunas alinhadas, só texto. O texto extraído está na tabela abaixo; para gráficos, use o arquivo original em Excel ou CSV.'))] : [...cartoes, ...[explorerCard(full, prof, forced, (s) => drawChart(s, t), render)].filter((c): c is HTMLElement => c != null)]));
+  mostrarGuia(cartoes);
   tornarReordenavel($('charts'), (nova) => ((chartOrder = nova), render()));
   renderTable();
   renderPainel(appCtx);
@@ -373,9 +358,9 @@ function render() {
         const nameIn = el('input', { type: 'text', value: p.name, ariaLabel: `Nome da coluna ${p.name}`, disabled: isMetric, className: 'cell-in' });
         // re-renderiza depois do evento: trocar o campo com foco dentro do próprio handler dispara blur no nó removido
         nameIn.onchange = () => setTimeout(() => renameColumn(p.name, nameIn.value), 0);
-        const unitIn = el('input', { type: 'text', value: units[p.name] ?? '', placeholder: '—', ariaLabel: `Unidade da coluna ${p.name}`, className: 'cell-in short' });
+        const unitIn = el('input', { type: 'text', value: uni.de[p.name] ?? '', placeholder: '—', ariaLabel: `Unidade da coluna ${p.name}`, className: 'cell-in short' });
         unitIn.onchange = () => {
-          units = unitIn.value.trim() ? { ...units, [p.name]: unitIn.value.trim() } : Object.fromEntries(Object.entries(units).filter(([k]) => k !== p.name));
+          units = { ...units, [p.name]: unitIn.value.trim() }; // vazio vale: tira a unidade que o sistema deduziu
           setTimeout(render, 0);
         };
         return el('tr', {}, el('td', {}, nameIn), el('td', {}, unitIn), el('td', {}, sel), el('td', {}, String(p.filled)), el('td', {}, String(p.missing)), el('td', {}, String(p.unique)), el('td', {}, p.invalidCount ? `${p.invalidCount} (ex.: linha ${p.invalid![0]!.row}: “${p.invalid![0]!.value}”)` : '—'), info.get(p.name) ?? el('td', {}));
@@ -386,7 +371,6 @@ function render() {
 
 const unitOf = (c: string) => units[c] ?? (lastProf.find((p) => p.name === c)?.percent ? '%' : undefined);
 const withUnit = (c: string) => (unitOf(c) ? `${c} (${unitOf(c)})` : c);
-const fmtMetric = (v: number | null, unit?: string) => (v == null ? 'sem dado' : `${new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 2 }).format(v)}${unit ? ' ' + unit : ''}`);
 
 /** Renomeia um campo e leva junto filtros, tipos, junções, período e fórmulas que o citam. */
 function renameColumn(cur: string, next: string) {
@@ -568,12 +552,17 @@ function renderTable() {
 
 type SharedState = ProjectState;
 
-function load(ds0: Dataset, st: SharedState = {}) {
+function load(ds0: Dataset, st0: SharedState = {}) {
+  let st = st0;
   // as relações são receitas: refaz sobre as tabelas de origem (as da própria st, ou as que já estavam no conjunto)
   const src = stripJoined(ds0);
   const jr = applyJoins(src.ds, st.joins ?? src.joins);
   const ds = jr.ds;
   dataset = ds;
+  if (st.locale) Object.assign(locale, st.locale);
+  const alvo = ds.tables[st.tableIndex ?? 0] ?? ds.tables[0]!;
+  const leg = conferirLegado(st, alvo, st.porPosicao ? profileTable(alvo) : []);
+  st = leg.estado;
   clearPending();
   $('preview').hidden = true;
   removed = new Set(st.removed ?? []);
@@ -598,7 +587,7 @@ function load(ds0: Dataset, st: SharedState = {}) {
   Object.assign(styleChoice, st.styleChoice ?? {});
   Object.assign(rateChoice, st.rateChoice ?? {});
   if (st.level) ($('level') as HTMLSelectElement).value = st.level;
-  $('msg').textContent = jr.dropped.join(' ');
+  $('msg').textContent = [...jr.dropped, leg.aviso].filter(Boolean).join(' ');
   const sel = $('tableSel') as HTMLSelectElement;
   sel.replaceChildren(...ds.tables.map((t, i) => el('option', { value: String(i) }, `${t.title ?? t.name} (${t.rows.length})`)));
   sel.hidden = ds.tables.length < 2;
@@ -658,6 +647,7 @@ function reportContext(): ReportContext | null {
     prof: lastProf,
     kpiProf: lastKpiProf,
     loc: currentLoc(),
+    unidades: uni,
     state: { filters, dateRange, merges, forced, removed: [...removed], renames, units, metrics, locale: { dateOrder: locale.dateOrder, numbers: locale.numbers } },
   };
 }
@@ -740,6 +730,7 @@ function init() {
     ($('shareDlg') as HTMLDialogElement).close();
   };
   $('btnPrint').onclick = () => window.print();
+  ligarMenuExportar();
   $('btnRestore').onclick = () => ((removed = new Set()), render());
   $('btnSaveProj').onclick = saveProject;
   const pf = $<HTMLInputElement>('projFile');

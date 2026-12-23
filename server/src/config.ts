@@ -10,6 +10,8 @@ export interface Config {
   dbFile: string;
   uploadDir: string;
   maxUploadBytes: number;
+  /** Confia no X-Forwarded-For do proxy reverso (padrão: false). */
+  trustProxy: boolean;
   secureCookies: boolean;
   tileUrl: string | null;
   tileAttribution: string;
@@ -24,20 +26,32 @@ export interface Config {
   cearaGeojson: string | null;
 }
 
+function numberEnv(env: NodeJS.ProcessEnv, name: string, fallback: number, valid: (n: number) => boolean, hint: string): number {
+  const raw = env[name];
+  if (raw === undefined) return fallback;
+  const n = Number(raw);
+  if (!Number.isFinite(n) || !valid(n)) throw new Error(`${name} inválido: "${raw}". ${hint}`);
+  return n;
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env, overrides: Partial<Config> = {}): Config {
   const dataDir = resolve(env.DATA_DIR ?? './data');
+  const port = numberEnv(env, 'PORT', 3000, (n) => Number.isInteger(n) && n >= 1 && n <= 65535, 'Use um número inteiro entre 1 e 65535.');
+  const sessionHours = numberEnv(env, 'SESSION_HOURS', 12, (n) => n > 0, 'Use um número maior que zero.');
+  const maxUploadMb = numberEnv(env, 'MAX_UPLOAD_MB', 25, (n) => n > 0, 'Use um número maior que zero.');
   return {
-    port: Number(env.PORT ?? 3000),
+    port,
     host: env.HOST ?? '127.0.0.1',
     dataDir,
     dbFile: resolve(dataDir, 'dashboard.sqlite'),
     uploadDir: resolve(dataDir, 'uploads'),
-    maxUploadBytes: Number(env.MAX_UPLOAD_MB ?? 25) * 1024 * 1024,
+    maxUploadBytes: maxUploadMb * 1024 * 1024,
+    trustProxy: (env.TRUST_PROXY ?? '').toLowerCase() === 'true',
     secureCookies: env.COOKIE_SECURE === 'true',
     // Mapa-base: por padrão OpenStreetMap. Use TILE_URL="" para desativar (sem requisições a terceiros).
     tileUrl: env.TILE_URL === undefined ? 'https://tile.openstreetmap.org/{z}/{x}/{y}.png' : env.TILE_URL || null,
     tileAttribution: env.TILE_ATTRIBUTION ?? '© colaboradores do OpenStreetMap',
-    sessionHours: Number(env.SESSION_HOURS ?? 12),
+    sessionHours,
     webDist: resolve(import.meta.dirname, '../../web/dist'),
     // Limite municipal oficial (GeoJSON) opcional, ex.: malha municipal do IBGE. Nunca é desenhado um limite "inventado".
     cartoKey: env.CARTO_API_KEY?.trim() || null,

@@ -14,19 +14,19 @@ const porRotulo = (d: { labels: string[]; values: number[] }) => Object.fromEntr
 
 describe('produtos: código com zeros à esquerda não é quantidade', () => {
   const linhas = ['sku;produto;categoria;preco;estoque', '0001;Caneta;Papelaria;R$ 2,50;100', '0002;Lápis;Papelaria;R$ 1,20;250', '0003;Mouse;Informática;R$ 89,90;15', '0004;Teclado;Informática;R$ 150,00;8', '0005;Cabo USB;Informática;R$ 19,90;60', '0006;Grampeador;Papelaria;R$ 22,00;30'];
-  it('sku é identificador (pelos zeros à esquerda e pelo nome), preço é dinheiro somável', async () => {
+  it('sku é identificador (pelos zeros à esquerda e pelo nome), preço é dinheiro, mas de uma unidade: pede média', async () => {
     const t = await csv('produtos.csv', linhas);
     const sem = Object.fromEntries(semanticProfile(t, profileTable(t)).map((s) => [s.name, s]));
     expect(sem.sku!.role).toBe('identifier');
-    expect(sem.preco).toMatchObject({ role: 'measure', unit: 'currency', additive: true });
+    expect(sem.preco).toMatchObject({ role: 'measure', unit: 'currency', additive: false });
     expect(sem.estoque!.role).toBe('measure');
   });
-  it('indicador soma o preço (285,5) e nenhum gráfico usa o sku', async () => {
+  it('indicador dá a média do preço (47,58), nunca a soma, e nenhum gráfico usa o sku', async () => {
     const t = await csv('produtos.csv', linhas);
     const p = profileTable(t);
-    const total = kpis(t, p).find((k) => k.label.startsWith('Total de'))!;
-    expect(total.label).toBe('Total de preco');
-    expect(total.value).toBe('285,5');
+    const ind = kpis(t, p);
+    expect(ind.find((k) => k.label === 'Média de preco')?.value).toBe('47,58');
+    expect(ind.some((k) => k.label === 'Total de preco')).toBe(false);
     expect(suggestCharts(t, p, 3).filter((c) => c.x === 'sku' || c.y === 'sku')).toEqual([]);
   });
   it('média de preço por categoria: Papelaria 8,5667 e Informática 86,6', async () => {

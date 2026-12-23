@@ -1,3 +1,4 @@
+import { semRepeticao } from './curadoria.js';
 import { VALUE_COL } from '../grid.js';
 import { toNumber } from '../profile.js';
 import { compatibleStyles } from '../shapes.js';
@@ -138,7 +139,7 @@ export function suggestTidy(t: Table, level: number): ChartSpec[] {
     description: `Cruza ${td.entity.toLowerCase()} × ${td.period.toLowerCase()}; a cor é proporcional ao valor.`, score: 70,
   });
   applyEngine(t, out);
-  return out.sort((a, b) => b.score - a.score).slice(0, level === 1 ? 3 : level === 2 ? 8 : 12);
+  return semRepeticao(out).sort((a, b) => b.score - a.score).slice(0, level === 1 ? 3 : level === 2 ? 8 : 12);
 }
 
 /** Alertas e KPIs específicos de tabelas organizadas. */

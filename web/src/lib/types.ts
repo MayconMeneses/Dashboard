@@ -57,7 +57,8 @@ export interface RecordRow {
   species: string | null;
   stage: string | null;
   sex: string | null;
-  property_ref: string | null;
+  /** ausente quando o usuário não tem permissão restrita */
+  property_ref?: string | null;
   pit_ref: string | null;
   channel: string | null;
   environment: string | null;
@@ -86,6 +87,12 @@ export interface MapFeature {
     environment: string | null;
     is_boundary: boolean;
   };
+}
+export interface MapData {
+  features: MapFeature[];
+  /** total antes do limite de pontos do mapa, quando informado pelo servidor */
+  total?: number;
+  truncated?: boolean;
 }
 export interface Issue {
   severity: 'erro' | 'aviso' | 'info';

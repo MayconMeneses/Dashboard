@@ -94,6 +94,7 @@ export function detectRepeatedBlocks(name: string, matrix: unknown[][]): Table |
   for (const s of sections) s.period = fixPeriod(s.period);
   type L = { period: string; label: string; entity: string; value: number | null };
   const longRows: L[] = [];
+  let textos = 0; // células preenchidas que não são número
   for (const s of sections) {
     for (let r = s.header + 1; r < s.end; r++) {
       const row = matrix[r]!;
@@ -103,11 +104,14 @@ export function detectRepeatedBlocks(name: string, matrix: unknown[][]): Table |
       if (nums === 0 && cols.every(([c]) => str(row[c]) === '')) continue; // linha só com rótulo
       for (const [c, ent] of cols) {
         const s2 = str(row[c]);
-        longRows.push({ period: s.period, label, entity: ent, value: s2 === '' ? null : toNumber(s2) });
+        const value = s2 === '' ? null : toNumber(s2);
+        if (s2 !== '' && value == null) textos++;
+        longRows.push({ period: s.period, label, entity: ent, value });
       }
     }
   }
-  if (!longRows.length) return null;
+  // o miolo dos blocos é de números; se o que há é texto, são linhas comuns repetidas, não cabeçalhos
+  if (longRows.filter((x) => x.value != null).length <= textos) return null;
 
   // colunas totalmente vazias (ex.: "Total" sem valor calculado) saem; as demais mantêm os vazios como "sem dado"
   const emptyEntities = new Set(cols.map(([, e]) => e).filter((e) => longRows.filter((x) => x.entity === e).every((x) => x.value == null)));

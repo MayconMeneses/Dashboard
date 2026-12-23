@@ -67,8 +67,8 @@ export interface StyleOption {
  * Regras de escolha do desenho. Recebe o formato dos dados (eixo ordenado? quantas séries/rótulos?)
  * e devolve os desenhos compatíveis, com o recomendado primeiro e o motivo de cada um.
  */
-export function compatibleStyles(opts: { ordered: boolean; series: number; labels: number; positive: boolean; preferBars?: boolean }): StyleOption[] {
-  const { ordered, series, labels, positive, preferBars } = opts;
+export function compatibleStyles(opts: { ordered: boolean; series: number; labels: number; positive: boolean; preferBars?: boolean; somavel?: boolean }): StyleOption[] {
+  const { ordered, series, labels, positive, preferBars, somavel = true } = opts;
   const o: StyleOption[] = [];
   const add = (style: ChartStyle, label: string, why: string, recommended = false) => o.push({ style, label, why, recommended });
   if (ordered) {
@@ -101,6 +101,13 @@ export function compatibleStyles(opts: { ordered: boolean; series: number; label
     add('heatmap', 'Mapa de calor', 'Cruza item × série com cores; bom quando há muitas combinações.');
     if (labels >= 3 && labels <= 8 && series <= 6 && positive) add('radar', 'Radar', 'Compara o perfil dos itens em várias dimensões ao mesmo tempo.');
     add('bar', 'Colunas agrupadas', 'Colunas lado a lado em vez de empilhadas.');
+  }
+  if (!somavel) {
+    // média, mediana, taxa, mínimo e máximo não formam um total: rosca, Pareto e empilhados mostrariam uma soma que não existe
+    const parteDoTodo: ChartStyle[] = ['donut', 'pareto', 'stacked', 'percent', ...(series > 0 ? ['area' as const] : [])];
+    const ok = o.filter((x) => !parteDoTodo.includes(x.style));
+    if (ok.length && !ok.some((x) => x.recommended)) (ok.find((x) => x.style === 'hbar') ?? ok.find((x) => x.style === 'bar') ?? ok[0]!).recommended = true;
+    o.splice(0, o.length, ...ok);
   }
   return o.sort((a, b) => Number(!!b.recommended) - Number(!!a.recommended));
 }

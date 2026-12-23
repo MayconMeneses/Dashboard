@@ -4,6 +4,8 @@ import { ApiError } from './api';
 export interface AsyncState<T> {
   data: T | null;
   loading: boolean;
+  /** carregando uma nova versão, mas ainda há dado antigo para mostrar */
+  stale: boolean;
   error: string | null;
   reload: () => void;
 }
@@ -27,5 +29,5 @@ export function useAsync<T>(fn: () => Promise<T>, deps: unknown[]): AsyncState<T
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [...deps, tick]);
   const reload = useCallback(() => setTick((t) => t + 1), []);
-  return { ...state, reload };
+  return { ...state, stale: state.loading && state.data !== null, reload };
 }

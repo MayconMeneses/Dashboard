@@ -24,7 +24,11 @@ export function ManualPage({ onChanged }: { onChanged: () => void }) {
     const lat = num('lat');
     const lng = num('lng');
     if ((lat === undefined) !== (lng === undefined)) errs.lat = 'Informe latitude e longitude juntas, ou deixe as duas em branco.';
-    if ((lat !== undefined && Number.isNaN(lat)) || (lng !== undefined && Number.isNaN(lng))) errs.lat = 'Use números, como -4.40 e -40.90.';
+    else if ((lat !== undefined && Number.isNaN(lat)) || (lng !== undefined && Number.isNaN(lng))) errs.lat = 'Use números, como -4.40 e -40.90.';
+    else {
+      if (lat !== undefined && (lat < -90 || lat > 90)) errs.lat = 'A latitude deve estar entre -90 e 90.';
+      if (lng !== undefined && (lng < -180 || lng > 180)) errs.lng = 'A longitude deve estar entre -180 e 180.';
+    }
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setBusy(true);
@@ -66,6 +70,7 @@ export function ManualPage({ onChanged }: { onChanged: () => void }) {
     <div className="stack">
       <form className="card stack" onSubmit={submit} noValidate aria-label="Registrar visita">
         <h2>Registrar visita sem captura (ou com captura) à parte do KML</h2>
+        {locs.error && <div className="notice erro" role="alert">{locs.error} <button className="small" onClick={locs.reload}>Tentar de novo</button></div>}
         <p className="small muted" style={{ margin: 0 }}>Este registro fica identificado como “registro manual”. Não informe nomes de moradores nem outros dados pessoais.</p>
         <div className="filters">
           <label className="field">
@@ -89,9 +94,10 @@ export function ManualPage({ onChanged }: { onChanged: () => void }) {
         </div>
         <div className="filters">
           <label className="field">Latitude (opcional)<input name="lat" inputMode="decimal" placeholder="-4.40" aria-invalid={!!errors.lat} /></label>
-          <label className="field">Longitude (opcional)<input name="lng" inputMode="decimal" placeholder="-40.90" /></label>
+          <label className="field">Longitude (opcional)<input name="lng" inputMode="decimal" placeholder="-40.90" aria-invalid={!!errors.lng} /></label>
         </div>
         {errors.lat && <span className="small" style={{ color: 'var(--danger)' }}>{errors.lat}</span>}
+        {errors.lng && <span className="small" style={{ color: 'var(--danger)' }}>{errors.lng}</span>}
         <label className="field">
           Observação técnica (opcional, até 280 caracteres)
           <textarea value={notes} onChange={(e) => setNotes(e.target.value.slice(0, 280))} />
@@ -103,7 +109,8 @@ export function ManualPage({ onChanged }: { onChanged: () => void }) {
 
       <section className="card" aria-label="Registros manuais">
         <h2>Registros manuais</h2>
-        {list.data && list.data.length === 0 && <p className="muted">Nenhum registro manual ainda.</p>}
+        {list.error && <div className="notice erro" role="alert">{list.error} <button className="small" onClick={list.reload}>Tentar de novo</button></div>}
+        {list.data && list.data.length === 0 && !list.error && <p className="muted">Nenhum registro manual ainda.</p>}
         {list.data && list.data.length > 0 && (
           <div className="table-wrap">
             <table>

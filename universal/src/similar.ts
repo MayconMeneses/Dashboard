@@ -15,9 +15,15 @@ const norm = (s: string) =>
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
 
+/** palavras diferentes que só mudam uma letra: não são erro de digitação */
+const OPOSTOS = new Set(['leste|oeste', 'zona leste|zona oeste', 'nordeste|noroeste', 'sudeste|sudoeste']);
+
 function lev1(a: string, b: string): boolean {
   if (a === b) return true;
   if (Math.abs(a.length - b.length) > 1) return false;
+  // “Bairro 2” e “Bairro 5”, “Setor A1” e “Setor A2”: número diferente é outra coisa, não erro de digitação
+  if (a.replace(/\D/g, '') !== b.replace(/\D/g, '')) return false;
+  if (OPOSTOS.has(`${a}|${b}`) || OPOSTOS.has(`${b}|${a}`)) return false;
   let i = 0;
   while (i < a.length && i < b.length && a[i] === b[i]) i++;
   if (a.length === b.length) return a.slice(i + 1) === b.slice(i + 1);

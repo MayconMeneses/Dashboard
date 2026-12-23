@@ -1,0 +1,4 @@
+# arquivos de teste binários: o git não pode trocar as quebras de linha
+*.pdf binary
+*.xlsx binary
+*.docx binary

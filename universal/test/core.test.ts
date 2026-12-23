@@ -251,6 +251,18 @@ describe('arquivos grandes, codificação e separador', () => {
     expect(d.tables[0]!.columns).toEqual(['a;b']);
     expect((await parseFile('x.csv', enc('a;b\n1;2\n3;4\n5;6\n'))).tables[0]!.columns).toEqual(['a', 'b']);
   });
+  it('arquivo só com texto é lido como tabela comum, mesmo com linhas iguais', async () => {
+    const linhas = Array.from({ length: 12 }, (_, i) => `Setor ${i % 2};Cargo ${i % 3};Médio;Sim`);
+    const t = (await parseFile('t.csv', enc(['setor;cargo;escolaridade;ativo', ...linhas].join('\n')))).tables[0]!;
+    expect(t.tidy).toBeUndefined();
+    expect(t.columns).toEqual(['setor', 'cargo', 'escolaridade', 'ativo']);
+    expect(t.rows).toHaveLength(12);
+  });
+  it('quebra de linha no fim do arquivo não conta como linha em branco', async () => {
+    const t = (await parseFile('f.csv', enc('a;b\n1;2\n3;4\n5;6\n\n'))).tables[0]!;
+    expect((t.notes ?? []).join(' ')).not.toMatch(/em branco/);
+    expect(t.rows).toHaveLength(3);
+  });
   it('avisa colunas com nome repetido e linhas em branco', async () => {
     const t = (await parseFile('d.csv', enc('a,a,b\n1,2,3\n\n4,5,6\n7,8,9\n'))).tables[0]!;
     expect(t.columns).toEqual(['a', 'a (2)', 'b']);

@@ -30,12 +30,18 @@ const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 export function createSession(db: Db, userId: number, hours: number): { token: string; expires: Date } {
   const token = randomBytes(32).toString('base64url');
   const expires = new Date(Date.now() + hours * 3600_000);
+  db.prepare('DELETE FROM sessions WHERE expires_at < ?').run(new Date().toISOString());
   db.prepare('INSERT INTO sessions (token_hash, user_id, expires_at, created_at) VALUES (?,?,?,?)').run(sha(token), userId, expires.toISOString(), new Date().toISOString());
   return { token, expires };
 }
 
 export function destroySession(db: Db, token: string): void {
   db.prepare('DELETE FROM sessions WHERE token_hash = ?').run(sha(token));
+}
+
+/** Encerra as outras sessões do usuário, mantendo a sessão atual (token informado). */
+export function destroyOtherSessions(db: Db, userId: number, keepToken: string): void {
+  db.prepare('DELETE FROM sessions WHERE user_id = ? AND token_hash != ?').run(userId, sha(keepToken));
 }
 
 export function userFromToken(db: Db, token: string | undefined): AuthUser | null {

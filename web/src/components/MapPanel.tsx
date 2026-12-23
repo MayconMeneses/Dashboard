@@ -2,8 +2,9 @@ import L from 'leaflet';
 import 'leaflet.markercluster';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
-import { COLORS, LABEL, filtersToQuery, formatDate } from '../lib/format';
-import type { Filters, Locality, MapFeature, Me } from '../lib/types';
+import { COLORS, LABEL, filtersToQuery, formatDate, formatNumber } from '../lib/format';
+import { escapeHtml as esc } from '../lib/html';
+import type { Filters, Locality, MapData, MapFeature, Me } from '../lib/types';
 import { getBasemaps, initialBasemap } from '../lib/basemaps';
 import { registerPrintHook } from '../lib/printHooks';
 import { useAsync } from '../lib/useAsync';
@@ -21,10 +22,6 @@ const CROATA_APPROX: L.LatLngTuple = [-4.4, -40.9]; // posição aproximada, usa
 const TYPES = ['localidade', 'area', 'rota', 'visita', 'captura', 'pit', 'outro'] as const;
 const TYPE_LABEL: Record<string, string> = { localidade: 'Localidades', area: 'Áreas', rota: 'Rotas', visita: 'Visitas', captura: 'Capturas', pit: 'PITs', outro: 'Pontos de referência' };
 type Layer = (typeof TYPES)[number];
-
-function esc(s: unknown): string {
-  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
-}
 
 function popupHtml(p: MapFeature['properties']): string {
   const rows: string[] = [`<strong>${esc(p.name || LABEL[p.type] || p.type)}</strong>`, `${esc(LABEL[p.type] ?? p.type)}${p.locality_raw ? ' · ' + esc(p.locality_raw) : ''}`];
@@ -49,17 +46,15 @@ export function MapPanel({ me, filters, epoch, selected, onSelect, focus }: Prop
   const [tileFail, setTileFail] = useState(false);
   const [on, setOn] = useState<Record<Layer, boolean>>({ localidade: true, area: true, rota: true, visita: true, captura: true, pit: true, outro: true });
   const q = filtersToQuery({ ...filters, locality: undefined, q: undefined, layers: [] });
-  const { data, loading, error, reload } = useAsync(() => api.get<{ features: MapFeature[] }>(`/api/map?${q}`), [q, epoch]);
+  const { data, loading, error, reload } = useAsync(() => api.get<MapData>(`/api/map?${q}`), [q, epoch]);
 
-  const statsQ = filtersToQuery({ ...filters, locality: undefined, q: undefined, layers: [] });
-  const stats = useAsync(() => api.get<Locality[]>(`/api/localities?${statsQ}`), [statsQ, epoch]);
+  const stats = useAsync(() => api.get<Locality[]>(`/api/localities?${q}`), [q, epoch]);
   const statByKey = useMemo(() => new Map((stats.data ?? []).map((l) => [l.key, l])), [stats.data]);
   const boundaryCfg = useAsync(() => api.get<{ geojson: GeoJSON.GeoJsonObject | null; source: string | null }>('/api/boundary'), []);
   const el = useRef<HTMLDivElement>(null);
   const map = useRef<L.Map | null>(null);
   const groups = useRef<Partial<Record<Layer, L.LayerGroup>>>({});
   const boundary = useRef<L.GeoJSON | null>(null);
-  const markerByRid = useRef(new Map<string, L.Layer>());
   const selectRef = useRef(onSelect);
   selectRef.current = onSelect;
   const fitted = useRef(false);
@@ -118,7 +113,6 @@ export function MapPanel({ me, filters, epoch, selected, onSelect, focus }: Prop
     for (const g of Object.values(groups.current)) g?.remove();
     boundary.current?.remove();
     groups.current = {};
-    markerByRid.current.clear();
     const mk = (t: Layer) => {
       const g: L.LayerGroup = t === 'captura' || t === 'visita' || t === 'pit' || t === 'localidade' || t === 'outro' ? L.markerClusterGroup({ maxClusterRadius: 40 }) : L.layerGroup();
       groups.current[t] = g;
@@ -184,7 +178,6 @@ export function MapPanel({ me, filters, epoch, selected, onSelect, focus }: Prop
       if (!(t === 'localidade' && f.geometry.type === 'Polygon')) layer.bindPopup(popupHtml(p));
       if (t === 'localidade' || (p.locality_key && t !== 'rota' && t !== 'area')) layer.on('click', () => p.locality_key && selectRef.current(p.locality_key === selected ? undefined : p.locality_key));
       if (t === 'localidade' && f.geometry.type === 'Point') layer.bindTooltip(esc(p.name || p.locality_raw), { direction: 'top' });
-      markerByRid.current.set(p.rid, layer);
       g.addLayer(layer);
     }
     const official = boundaryCfg.data?.geojson;
@@ -203,7 +196,7 @@ export function MapPanel({ me, filters, epoch, selected, onSelect, focus }: Prop
       fitted.current = true;
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [data, selected, colorByExam, colorAreas, statByKey, boundaryCfg.data]);
+  }, [data, selected, colorByExam, colorAreas, statByKey, boundaryCfg.data, me.map.tileUrl, me.map.attribution]);
 
   useEffect(() => {
     const m = map.current;
@@ -267,6 +260,7 @@ export function MapPanel({ me, filters, epoch, selected, onSelect, focus }: Prop
           {error} <button className="small" onClick={reload}>Tentar de novo</button>
         </div>
       )}
+      {data?.truncated && <div className="notice aviso no-print" role="status">O mapa mostra parte dos pontos: há {formatNumber(data.total ?? data.features.length)} registros e o limite de desenho foi atingido. Reduza o período ou os filtros para ver o restante.</div>}
       {tileFail && <div className="notice aviso no-print" role="alert">Não foi possível carregar o mapa-base (sem internet, bloqueio de rede ou chave inválida). As áreas e os pontos continuam aparecendo. Tente outro “Mapa-base” ou escolha “Sem mapa-base”.</div>}
       <div ref={el} id="map" role="region" aria-label="Mapa interativo" aria-busy={loading} />
       <div className="legend" aria-label="Legenda">

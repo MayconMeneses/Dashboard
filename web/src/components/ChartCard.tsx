@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { downloadCanvasPng, downloadCsv } from './charts';
 
 export interface TableData {
@@ -27,7 +27,12 @@ interface Props {
 /** Cartão padrão de gráfico: título, unidade, "como ler", avisos, tabela de dados e exportação. */
 export function ChartCard({ id, title, unit, how, note, hint, table, wide, noPng, children }: Props) {
   const [asTable, setAsTable] = useState(false);
+  const [hasCanvas, setHasCanvas] = useState(false);
   const host = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const next = !!host.current?.querySelector('canvas');
+    setHasCanvas((prev) => (prev === next ? prev : next));
+  });
   return (
     <figure className={`card chart-card${wide ? ' wide' : ''}`} aria-labelledby={`${id}-t`} style={{ margin: 0 }}>
       <figcaption>
@@ -54,7 +59,7 @@ export function ChartCard({ id, title, unit, how, note, hint, table, wide, noPng
       {note && <p className="small muted note">{note}</p>}
       <div className="row chart-actions">
         <button className="small" aria-pressed={asTable} onClick={() => setAsTable((v) => !v)}>{asTable ? 'Ver gráfico' : 'Ver como tabela'}</button>
-        {!noPng && <button className="small" onClick={() => downloadCanvasPng(host.current, id)}>Baixar PNG</button>}
+        {!noPng && <button className="small" disabled={!hasCanvas} onClick={() => downloadCanvasPng(host.current, id)}>Baixar PNG</button>}
         <button className="small" onClick={() => downloadCsv(table.head, table.rows, id)}>Baixar CSV</button>
       </div>
     </figure>

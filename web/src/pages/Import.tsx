@@ -100,10 +100,18 @@ export function ImportPage({ me, onChanged }: { me: Me; onChanged: () => void })
 
   async function discard() {
     if (!current) return;
-    await api.post(`/api/imports/${current.id}/discard`).catch(() => undefined);
-    setCurrent(null);
-    setConfirming(false);
-    versions.reload();
+    setBusy(true);
+    setError(null);
+    try {
+      await api.post(`/api/imports/${current.id}/discard`);
+      setCurrent(null);
+      setConfirming(false);
+      versions.reload();
+    } catch (e) {
+      setError(e instanceof ApiError ? e.message : 'Não foi possível descartar a prévia.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   async function restore(id: number) {
@@ -136,7 +144,7 @@ export function ImportPage({ me, onChanged }: { me: Me; onChanged: () => void })
           <button className="primary" disabled={busy} onClick={() => input.current?.click()}>
             {busy ? 'Processando…' : 'Selecionar arquivo'}
           </button>
-          <input ref={input} type="file" accept=".kml,.kmz" className="sr-only" aria-label="Arquivo KML ou KMZ" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+          <input ref={input} type="file" accept=".kml,.kmz" className="sr-only" aria-label="Arquivo KML ou KMZ" onChange={(e) => { const f = e.target.files?.[0]; if (f) void upload(f); e.target.value = ''; }} />
           <p className="small muted" style={{ marginBottom: 0 }}>
             Tamanho máximo: {me.map.maxUploadMb} MB. No Google Earth/My Maps: menu do mapa → “Exportar como KML/KMZ”.
           </p>
@@ -275,8 +283,9 @@ export function ImportPage({ me, onChanged }: { me: Me; onChanged: () => void })
 
       <section className="card" aria-label="Versões">
         <h2>Versões importadas</h2>
+        {versions.error && <div className="notice erro" role="alert">{versions.error} <button className="small" onClick={versions.reload}>Tentar de novo</button></div>}
         {versions.loading && !versions.data && <div className="skeleton" style={{ height: 80 }} />}
-        {versions.data && versions.data.length === 0 && <p className="muted">Nenhuma importação ainda.</p>}
+        {versions.data && versions.data.length === 0 && !versions.error && <p className="muted">Nenhuma importação ainda.</p>}
         {versions.data && versions.data.length > 0 && (
           <div className="table-wrap">
             <table>

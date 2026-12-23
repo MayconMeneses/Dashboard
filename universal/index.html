@@ -29,12 +29,17 @@
     <button id="btnFiltros" type="button" aria-expanded="false" aria-controls="painelFiltros">Filtros</button>
     <label>Gráficos <select id="level"><option value="1">Menos</option><option value="2" selected>Padrão</option><option value="3">Mais</option></select></label>
     <select id="tableSel" aria-label="Aba ou tabela"></select>
-    <button id="btnHtml" type="button">Gerar HTML para compartilhar</button>
-    <select id="reportTpl" aria-label="Modelo do relatório"><option value="completo">Relatório completo</option><option value="resumido">Resumo (até 4 gráficos)</option></select>
-    <button id="btnReport" type="button">Relatório (PDF)</button>
-    <button id="btnPrint" type="button">Imprimir tela</button>
-    <button id="btnCsv" type="button">Baixar CSV</button>
-    <button id="btnXlsx" type="button">Baixar Excel</button>
+    <details id="menuExportar" class="menu">
+      <summary>Exportar</summary>
+      <div class="menu-itens">
+        <button id="btnHtml" type="button">Gerar HTML para compartilhar</button>
+        <select id="reportTpl" aria-label="Modelo do relatório"><option value="completo">Relatório completo</option><option value="resumido">Resumo (até 4 gráficos)</option></select>
+        <button id="btnReport" type="button">Relatório (PDF)</button>
+        <button id="btnPrint" type="button">Imprimir tela</button>
+        <button id="btnCsv" type="button">Baixar CSV</button>
+        <button id="btnXlsx" type="button">Baixar Excel</button>
+      </div>
+    </details>
     <button id="btnSaveProj" type="button">Salvar projeto</button>
     <button id="btnOpenProj" type="button">Abrir projeto</button>
     <button id="btnUpdate" type="button">Atualizar dados</button>
@@ -62,6 +67,8 @@
     <section class="card" id="alertsBox" hidden><h2>Qualidade dos dados e como li o arquivo</h2><ul id="alerts"></ul></section>
     <p><button id="btnRestore" type="button" hidden></button></p>
     <div id="charts" class="charts" tabindex="-1"></div>
+    <section class="card" id="guia" hidden></section>
+    <section class="card" id="cobertura" hidden></section>
     <section class="card" id="metricsBox" tabindex="-1"></section>
     <section class="card" id="secDados" tabindex="-1"><h2>Dados</h2><input id="q" type="search" placeholder="Filtrar linhas…" aria-label="Filtrar linhas"><div class="tablewrap"><table id="tbl"></table></div><div id="pager" class="pager"></div><p class="muted">Dica: clique numa barra ou fatia para filtrar todo o painel; clique de novo para remover.</p><p id="tinfo" class="muted"></p></section>
     <section class="card" id="secRelacionar" tabindex="-1" hidden></section>

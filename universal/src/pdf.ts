@@ -1,3 +1,5 @@
+import { unirPaginas } from './pdfPaginas.js';
+
 /** Extração de tabelas de PDF com texto (não faz OCR de PDFs escaneados). */
 
 interface Item {
@@ -10,7 +12,7 @@ interface PdfLib {
 }
 
 export interface PdfResult {
-  /** matriz de células por linha, com uma linha em branco entre páginas */
+  /** matriz de células por linha, com uma linha em branco entre quadros diferentes (a tabela que continua na outra página fica inteira) */
   matrix: string[][];
   pages: number;
   /** true quando nenhuma página tem linhas com 3 ou mais colunas (texto corrido) */
@@ -60,7 +62,7 @@ function columnsOf(rows: { cells: { x: number; end: number }[] }[]): [number, nu
 
 export async function pdfToMatrix(pdfjs: PdfLib, bytes: Uint8Array): Promise<PdfResult> {
   const doc = await pdfjs.getDocument({ data: bytes.slice() }).promise;
-  const matrix: string[][] = [];
+  const paginas: string[][][] = [];
   const lines: { page: number; text: string }[] = [];
   let tableLines = 0;
   for (let p = 1; p <= doc.numPages; p++) {
@@ -68,6 +70,8 @@ export async function pdfToMatrix(pdfjs: PdfLib, bytes: Uint8Array): Promise<Pdf
     const content = await page.getTextContent();
     const rows = pageRows(content.items.filter((i): i is Item => typeof (i as Item).str === 'string'));
     const cols = columnsOf(rows);
+    const matrix: string[][] = [];
+    paginas.push(matrix);
     for (const r of rows) {
       lines.push({ page: p, text: r.cells.map((c) => c.text).join(' ') });
       if (r.cells.length >= 3) tableLines++;
@@ -80,7 +84,6 @@ export async function pdfToMatrix(pdfjs: PdfLib, bytes: Uint8Array): Promise<Pdf
       }
       matrix.push(out);
     }
-    matrix.push([]);
   }
-  return { matrix, pages: doc.numPages, textOnly: tableLines < 3, lines };
+  return { matrix: unirPaginas(paginas), pages: doc.numPages, textOnly: tableLines < 3, lines };
 }

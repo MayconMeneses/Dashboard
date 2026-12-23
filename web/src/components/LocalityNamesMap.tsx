@@ -2,6 +2,7 @@ import L from 'leaflet';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../lib/api';
 import { getBasemaps, initialBasemap } from '../lib/basemaps';
+import { escapeHtml as esc } from '../lib/html';
 import { registerPrintHook } from '../lib/printHooks';
 import type { Me } from '../lib/types';
 import { useAsync } from '../lib/useAsync';
@@ -11,8 +12,6 @@ interface AreaFeature {
   geometry: { type: string; coordinates: unknown };
   properties: { rid: string; name: string | null; locality_raw: string | null };
 }
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
 
 /**
  * Mapa só com as áreas das localidades do município (pasta "Area das Localidades" do KML).

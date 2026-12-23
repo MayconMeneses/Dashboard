@@ -32,6 +32,21 @@ export const PERSONAL_FIELDS = new Set(
   ['morador', 'nome_morador', 'proprietario', 'responsavel', 'telefone', 'celular', 'cpf', 'rg', 'email', 'nome_do_morador', 'contato'].map(normalizeKey),
 );
 
+const PERSONAL_TOKENS = new Set([
+  'morador', 'moradora', 'proprietario', 'proprietaria', 'responsavel', 'telefone', 'celular', 'whatsapp', 'cpf', 'cnpj', 'rg', 'email', 'contato', 'denunciante', 'solicitante',
+]);
+// "nome da localidade", "nome do PIT" e afins são campos técnicos, não nomes de pessoas.
+const NON_PERSONAL_NAME = /localidade|comunidade|povoado|sitio|bairro|pit|arquivo|especie|municipio|area|ponto|zona/;
+
+/** Dados pessoais também chegam com nomes compostos ("Nome do Morador", "Telefone do Proprietário"). */
+export function isPersonalField(rawKey: string): boolean {
+  const k = normalizeKey(rawKey);
+  if (PERSONAL_FIELDS.has(k)) return true;
+  if (k.split('_').some((w) => PERSONAL_TOKENS.has(w))) return true;
+  if (k.includes('endereco') || k.includes('logradouro')) return true;
+  return k.startsWith('nome_') && !NON_PERSONAL_NAME.test(k);
+}
+
 const REVERSE = new Map<string, CanonicalField>();
 for (const [canon, aliases] of Object.entries(FIELD_ALIASES)) for (const a of aliases) if (!REVERSE.has(a)) REVERSE.set(a, canon as CanonicalField);
 
@@ -85,8 +100,14 @@ export function parseDate(v: string | null | undefined): { date: string | null; 
 }
 
 export function parseCount(v: string | undefined): number | null {
-  const m = /^\s*(\d{1,6})\b/.exec(v ?? '');
-  return m ? Number(m[1]) : null;
+  const s = (v ?? '').trim();
+  if (!s) return null;
+  // Ponto no padrão de milhar (1.200) e vírgula como decimal (12,5).
+  const m = /^(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?/.exec(s);
+  if (!m) return null;
+  const whole = Number(m[1]!.replace(/\./g, ''));
+  if (!Number.isFinite(whole)) return null;
+  return m[2] ? whole + Number(`0.${m[2]}`) : whole;
 }
 
 export function parseChannel(v: string | undefined): 'captura' | 'pit' | null {

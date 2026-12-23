@@ -106,6 +106,8 @@ export function openDb(file: string): Db {
   db.exec(SCHEMA);
   // migração de bancos criados antes dos campos novos
   const cols = (db.prepare('PRAGMA table_info(features)').all() as { name: string }[]).map((c) => c.name);
+  if (!cols.includes('channel')) db.exec('ALTER TABLE features ADD COLUMN channel TEXT');
+  if (!cols.includes('environment')) db.exec('ALTER TABLE features ADD COLUMN environment TEXT');
   if (!cols.includes('property_count')) db.exec('ALTER TABLE features ADD COLUMN property_count INTEGER');
   if (!cols.includes('zone')) db.exec('ALTER TABLE features ADD COLUMN zone TEXT');
   return db;

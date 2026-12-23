@@ -6,6 +6,12 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import assert from 'node:assert/strict';
 
+/** As ações de exportação ficam no menu “Exportar”: abre o menu, como o usuário faz, e só então clica. */
+const exportar = async (p, botao) => {
+  await p.click('#menuExportar > summary');
+  await p.click(botao);
+};
+
 const pw = await import(process.env.PLAYWRIGHT_MODULE ?? new URL('../../node_modules/playwright-core/index.mjs', import.meta.url).href);
 const dir = mkdtempSync(join(tmpdir(), 'universal-e2e-'));
 const app = new URL('../dist/index.html', import.meta.url).href;
@@ -92,7 +98,7 @@ assert.equal(await page.locator('.chart').count(), nCharts);
 ok('remover e restaurar gráfico');
 
 const { unzipSync } = await import('fflate');
-const [xl] = await Promise.all([page.waitForEvent('download'), page.click('#btnXlsx')]);
+const [xl] = await Promise.all([page.waitForEvent('download'), exportar(page, '#btnXlsx')]);
 await xl.saveAs(join(dir, 'saida.xlsx'));
 const zx = unzipSync(new Uint8Array(readFileSync(join(dir, 'saida.xlsx'))));
 assert.ok(zx['xl/workbook.xml'] && zx['[Content_Types].xml'], 'xlsx válido');
@@ -131,7 +137,7 @@ await p4.close();
 ok('abrir projeto salvo e aplicar a um arquivo');
 
 // 5. Relatório em PDF de verdade (download direto, sem diálogo de impressão)
-const [pdfDl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#btnReport')]);
+const [pdfDl] = await Promise.all([page.waitForEvent('download', { timeout: 60000 }), exportar(page, '#btnReport')]);
 assert.match(pdfDl.suggestedFilename(), /^relatorio-cp1252\.pdf$/);
 const pdfPath = join(dir, 'relatorio.pdf');
 await pdfDl.saveAs(pdfPath);
@@ -152,7 +158,7 @@ assert.ok(images >= 1, 'PDF contém imagens dos gráficos');
 ok(`relatório em PDF real: ${doc.numPages} páginas, texto selecionável, ${images} imagem(ns) de gráfico, numeração de páginas`);
 
 // 6. Mapa sem fundo / HTML compartilhável restaura o estado
-await page.click('#btnHtml');
+await exportar(page, '#btnHtml');
 await page.fill('#shTitle', 'Teste E2E');
 await page.fill('#shFile', 'e2e');
 const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#shGo')]);
@@ -218,7 +224,7 @@ await page.evaluate(() => {
     return r;
   };
 });
-await Promise.all([page.waitForEvent('download', { timeout: 60000 }), page.click('#btnReport')]);
+await Promise.all([page.waitForEvent('download', { timeout: 60000 }), exportar(page, '#btnReport')]);
 const pix = await page.evaluate(async () => {
   const url = window.__png.find((u) => u.startsWith('data:image/png'));
   const img = new Image();
@@ -293,6 +299,7 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   await pp.keyboard.press('Tab');
   await pp.waitForFunction(() => [...document.querySelectorAll('#cols tbody tr')].some((tr) => tr.querySelector('input')?.value === 'faturamento' && /Renomeada de “vendas”/.test(tr.lastElementChild.textContent)));
   // filtro: clicar na primeira barra do gráfico por UF
+  for (const s of await pp.locator('#charts .verplano:not([open]) > summary').all()) await s.click(); // sem variação: vem recolhido
   const cv = pp.locator('#charts canvas[aria-label^="Registros por uf"]').first();
   await cv.scrollIntoViewIfNeeded();
   const box = await cv.boundingBox();
@@ -330,8 +337,9 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   await sel('Medida').selectOption('vendas');
   await sel('Cálculo').selectOption('median');
   await px.waitForSelector('#secExplorar canvas');
-  assert.equal(await px.locator('#secExplorar h3').nth(1).innerText(), 'Mediana de vendas por uf');
+  assert.equal(await px.locator('#secExplorar .subtitulo').first().innerText(), 'Mediana de Vendas por UF');
   // filtro cruzado por clique: KPI de registros e tabela acompanham
+  for (const s of await px.locator('#charts .verplano:not([open]) > summary').all()) await s.click(); // sem variação: vem recolhido
   const cv = px.locator('#charts canvas[aria-label^="Registros por uf"]').first();
   await cv.scrollIntoViewIfNeeded();
   const box = await cv.boundingBox();
@@ -545,14 +553,14 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   await po.click('#preview button.primary');
   await po.waitForSelector('#kpis .kpi');
   assert.ok((await po.locator('#tbl').innerText()).includes('window.__x=1'), 'o dado aparece como texto na tabela');
-  const [rep] = await Promise.all([po.waitForEvent('download', { timeout: 60000 }), po.click('#btnReport')]);
+  const [rep] = await Promise.all([po.waitForEvent('download', { timeout: 60000 }), exportar(po, '#btnReport')]);
   assert.ok((await rep.suggestedFilename()).endsWith('.pdf'));
-  const [xl2] = await Promise.all([po.waitForEvent('download'), po.click('#btnXlsx')]);
+  const [xl2] = await Promise.all([po.waitForEvent('download'), exportar(po, '#btnXlsx')]);
   assert.ok((await xl2.suggestedFilename()).endsWith('.xlsx'));
-  const [cs] = await Promise.all([po.waitForEvent('download'), po.click('#btnCsv')]);
+  const [cs] = await Promise.all([po.waitForEvent('download'), exportar(po, '#btnCsv')]);
   assert.ok((await cs.suggestedFilename()).endsWith('.csv'));
   // HTML compartilhável: abre sozinho, sem rede, e o dado não vira script
-  await po.click('#btnHtml');
+  await exportar(po, '#btnHtml');
   await po.fill('#shTitle', 'Offline');
   await po.fill('#shFile', 'offline');
   const [sh] = await Promise.all([po.waitForEvent('download'), po.click('#shGo')]);
@@ -634,11 +642,14 @@ ok('gráficos do PDF saem com fundo branco e texto escuro mesmo no tema escuro')
   assert.deepEqual(o1.slice(0, 2), [o0[1], o0[0]], 'o primeiro desceu uma posição');
   await pt.locator('#charts > .chart[data-id]').first().scrollIntoViewIfNeeded();
   const alca = pt.locator('#charts > .chart[data-id]').nth(1).locator('.alca');
+  // o primeiro cartão é o principal (largo e alto): a janela precisa mostrar os dois para o mouse ir de um ao outro
+  await pt.setViewportSize({ width: 1280, height: 1600 });
   await alca.dragTo(pt.locator('#charts > .chart[data-id]').first(), { targetPosition: { x: 40, y: 5 } });
   await pt.waitForFunction((id) => document.querySelector('#charts > .chart[data-id]')?.dataset.id === id, o1[1]);
   const o2 = await ordem();
   assert.equal(o2[0], o1[1], 'o segundo foi arrastado para o início (voltou à ordem original)');
   assert.deepEqual(o2.slice(0, 2), [o0[0], o0[1]]);
+  await pt.setViewportSize({ width: 1280, height: 900 });
   // a ordem e a busca vão no projeto salvo
   await pt.fill('#gSearch', 'rio');
   await pt.waitForFunction(() => document.querySelectorAll('#chips .chip').length === 1);

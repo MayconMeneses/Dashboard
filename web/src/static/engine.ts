@@ -229,7 +229,8 @@ export function mapFeatures(s: Snapshot, f: Filters) {
   // Áreas, localidades e rotas fazem parte do desenho do mapa: só a escolha de camadas as afeta.
   const geo = s.rec.filter((r) => GEO_TYPES.includes(r.type) && (!f.layers?.length || f.layers.includes(r.type)));
   const points = select(s.rec, { ...f, locality: undefined, q: undefined }).filter((r) => !GEO_TYPES.includes(r.type));
-  const rows = [...geo, ...points].slice(0, 20000);
+  const candidates = [...geo, ...points];
+  const rows = candidates.slice(0, 20000);
   const features = [];
   for (const r of rows) {
     const geometry = r.geometry ?? (r.lat != null && r.lng != null ? { type: 'Point', coordinates: [r.lng, r.lat] } : null);
@@ -243,7 +244,7 @@ export function mapFeatures(s: Snapshot, f: Filters) {
       },
     });
   }
-  return { type: 'FeatureCollection', features };
+  return { type: 'FeatureCollection', features, total: candidates.length, truncated: candidates.length > rows.length };
 }
 
 export function facets(s: Snapshot) {

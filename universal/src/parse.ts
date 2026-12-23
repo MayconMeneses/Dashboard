@@ -1,3 +1,4 @@
+import { aplicarFormatos } from './xlsxFormatos.js';
 import { XMLParser } from 'fast-xml-parser';
 import { strFromU8 } from 'fflate';
 import Papa from 'papaparse';
@@ -46,7 +47,11 @@ function clean(v: unknown): Cell {
 
 function toTableSimple(name: string, matrix: unknown[][]): Table {
   let rows2 = matrix.filter((r) => r.some((c) => c != null && String(c).trim() !== ''));
-  const blank = matrix.length - rows2.length;
+  // linhas vazias depois do último dado são só o fim do arquivo: não contam como linha ignorada
+  const vazia = (r: unknown[]) => r.every((c) => c == null || String(c).trim() === '');
+  let fim = matrix.length;
+  while (fim > 0 && vazia(matrix[fim - 1]!)) fim--;
+  const blank = fim - rows2.length;
   if (!rows2.length) return { name, columns: [], rows: [] };
   // linhas de título (poucas células preenchidas) acima do cabeçalho real são descartadas
   const cnt = (r: unknown[]) => r.filter((c) => c != null && String(c).trim() !== '').length;
@@ -65,6 +70,8 @@ function toTableSimple(name: string, matrix: unknown[][]): Table {
     headerCells = sub;
     dataRows = rows2.slice(2);
   }
+  const totais = linhasDeTotal(dataRows);
+  if (totais.size) dataRows = dataRows.filter((_, i) => !totais.has(i));
   const columns = uniqueNames(headerCells, renamed);
   const truncated = Math.max(0, dataRows.length - MAX_ROWS);
   const rows: Row[] = dataRows.slice(0, MAX_ROWS).map((r) => {
@@ -74,10 +81,40 @@ function toTableSimple(name: string, matrix: unknown[][]): Table {
   });
   const notes: string[] = [];
   if (truncated) notes.push(`O arquivo tem ${new Intl.NumberFormat('pt-BR').format(dataRows.length)} linhas de dados; só as primeiras ${new Intl.NumberFormat('pt-BR').format(MAX_ROWS)} foram lidas. As ${new Intl.NumberFormat('pt-BR').format(truncated)} restantes ficaram de fora dos números e gráficos.`);
+  if (totais.size) notes.push(`${totais.size} linha(s) de total ou subtotal do arquivo ficaram fora dos dados: somá-las com as outras contaria tudo em dobro.`);
   if (blank) notes.push(`${blank} linha(s) em branco foram ignoradas.`);
   if (title && start > 0) notes.push(`${start} linha(s) de título acima do cabeçalho foram usadas como título do painel e não entram nos dados.`);
   if (renamed.length) notes.push(`Colunas com nome repetido ou vazio foram renomeadas: ${renamed.join('; ')}.`);
-  return { name, columns, rows, ...(title ? { title } : {}), ...(notes.length ? { notes } : {}), stats: { dropped: blank + (title ? start : 0), truncated } };
+  return { name, columns, rows, ...(title ? { title } : {}), ...(notes.length ? { notes } : {}), stats: { dropped: blank + totais.size + (title ? start : 0), truncated } };
+}
+
+/**
+ * Linhas “Total”, “Subtotal”, “Total geral”: só saem quando a conta confirma, isto é, quando algum número delas é a soma das linhas de cima
+ * (desde o subtotal anterior ou desde o começo). Um item que só se chama “Total” continua nos dados.
+ */
+export function linhasDeTotal(rows: unknown[][]): Set<number> {
+  const fora = new Set<number>();
+  const rotulo = (r: unknown[]) => r.find((c) => c != null && String(c).trim() !== '');
+  const candidatas = rows.map((r) => /^(sub\s?-?totais|sub\s?-?total|total|totais|soma)(\s+(geral|do|da|de|dos|das)\b.*)?\s*:?$/i.test(String(rotulo(r) ?? '').trim()));
+  if (!candidatas.some(Boolean)) return fora;
+  const num = (c: unknown) => (c == null || String(c).trim() === '' ? null : toNumber(c as Cell));
+  let inicio = 0;
+  rows.forEach((r, i) => {
+    if (!candidatas[i]) return;
+    const bate = (de: number) => {
+      const acima = rows.slice(de, i).filter((_, k) => !candidatas[de + k]);
+      if (acima.length < 2) return false;
+      return r.some((c, col) => {
+        const v = num(c);
+        if (!v) return false;
+        const s = acima.reduce((a, x) => a + (num(x[col]) ?? 0), 0);
+        return Math.abs(s - v) <= Math.max(0.011 * acima.length, Math.abs(v) * 1e-6);
+      });
+    };
+    if (bate(inicio) || bate(0)) fora.add(i);
+    inicio = i + 1;
+  });
+  return fora;
 }
 
 const looksNumeric = (c: unknown) => c != null && String(c).trim() !== '' && toNumber(c as Cell) != null;
@@ -336,6 +373,7 @@ export async function parseFile(fileName: string, bytes: Uint8Array, opts: Parse
       const blob = new Blob([bytes as BlobPart]);
       conferirTamanhosDeclarados(bytes, 60 * 1024 * 1024, 200 * 1024 * 1024); // uma parte gigante travaria a leitura por minutos
       const sheets = await readXlsx(blob);
+      aplicarFormatos(bytes, sheets as unknown as { sheet: string; data: unknown[][] }[]);
       tables = sheets.flatMap((sh) => toTables(sh.sheet, sh.data as unknown as unknown[][]));
       break;
     }

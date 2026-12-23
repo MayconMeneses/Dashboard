@@ -3,7 +3,11 @@ import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { detectarPares } from '../geo/pares.js';
 import { findRelations } from './quality.js';
 import { aggFor, explainColumns, semanticProfile } from './semantic.js';
+import { assinatura, colunasEquivalentes, complementos, emOrdem, escolherVariados, semRepeticao, variarFormas } from './curadoria.js';
+import { completar } from './cobertura.js';
 import { suggestTidy } from './tidy.js';
+import { nascimento, passoDoTempo, textoDoPasso } from './passo.js';
+import { colunasDeTempo, graficosDeColunasTempo } from './colunasTempo.js';
 
 /** Sugere gráficos conforme os tipos de coluna; `level` 1 = enxuto … 3 = completo. */
 export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpec[] {
@@ -17,7 +21,7 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   const period = !!labelCol?.period;
   const cats = prof.filter((p) => p.type === 'category' && p.unique >= 2 && p.unique < p.filled).sort((a, b) => a.unique - b.unique);
   // código numérico (CEP, CPF, IBGE…) não é medida: somar, tirar média ou fazer histograma dele não tem significado
-  const nums = prof.filter((p) => (p.type === 'number' || p.type === 'integer') && p.unique > 1 && !['identifier', 'geo'].includes(semOf(p.name)?.role ?? ''));
+  const nums = prof.filter((p) => (p.type === 'number' || p.type === 'integer') && p.unique > 1 && !['identifier', 'geo', 'text'].includes(semOf(p.name)?.role ?? ''));
   const dates = prof.filter((p) => p.type === 'date');
   const bools = prof.filter((p) => p.type === 'boolean');
   const lat = prof.find((p) => p.type === 'lat');
@@ -31,37 +35,51 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   if (lat && lon) out.push({ id: id('map'), kind: 'map', title: 'Mapa dos registros', description: `Cada ponto é um registro com coordenadas (${lat.filled} de ${t.rows.length}).`, score: 95 });
 
   for (const d of dates.slice(0, 2)) {
-    out.push({ id: id('line'), kind: 'line', x: d.name, agg: 'count', title: `Registros por mês – ${d.name}`, description: 'Quantidade de registros em cada mês; meses sem registro aparecem como zero.', score: 90 });
+    const passo = passoDoTempo(t, d.name);
+    const tx = textoDoPasso(passo);
+    out.push({ id: id('line'), kind: 'line', x: d.name, agg: 'count', ...(passo ? { passo } : {}), title: `Registros ${tx.por} – ${d.name}`, description: `Quantidade de registros ${tx.cada}; ${tx.vazios}.`, score: 90 });
     const m = nums[0];
-    if (m && level >= 3) out.push({ id: id('line'), kind: 'line', x: d.name, y: m.name, agg: how(m.name).agg, title: `${m.name} por mês`, description: `${how(m.name).word} de “${m.name}” em cada mês.`, score: 60 });
+    if (m && level >= 3 && !nascimento(d.name)) out.push({ id: id('line'), kind: 'line', x: d.name, y: m.name, agg: how(m.name).agg, ...(passo ? { passo } : {}), title: `${m.name} ${tx.por}`, description: `${how(m.name).word} de “${m.name}” ${tx.cada}.`, score: 60 });
   }
   cats.slice(0, level === 1 ? 2 : level === 2 ? 4 : 6).forEach((c, i) => {
-    out.push({ id: id('cat'), kind: 'pivot', style: 'hbar', x: c.name, agg: 'count', title: `Registros por ${c.name}`, description: `Quantos registros há para cada valor de “${c.name}” (até 25 valores mais frequentes).`, score: 85 - i * 5 });
+    out.push({ id: id('cat'), kind: 'pivot', style: 'hbar', x: c.name, agg: 'count', ...(c.period ? { period: true, keepOrder: true, chrono: true } : {}), title: `Registros por ${c.name}`, description: `Quantos registros há para cada valor de “${c.name}”${c.period ? ', em ordem de tempo' : ' (até 25 valores mais frequentes)'}.`, score: 85 - i * 5 });
   });
   for (const b of bools.slice(0, 2)) out.push({ id: id('bool'), kind: 'pivot', style: 'donut', x: b.name, agg: 'count', title: `${b.name}`, description: 'Distribuição Sim/Não.', score: 70 });
   if (labelCol) {
     nums.filter((m) => m.filled >= 2).slice(0, level === 1 ? 3 : level === 2 ? 6 : 10).forEach((m, i) => {
-      out.push({ id: id('lab'), kind: 'bar', x: labelCol.name, y: m.name, agg: 'sum', keepOrder: true, ...(period ? { period } : {}), title: `${m.name} por ${labelCol.name}`, description: `Valor de “${m.name}” em cada linha de “${labelCol.name}”, na ordem do arquivo. Linha sem valor fica sem barra (não é zero).`, score: 88 - i });
+      out.push({ id: id('lab'), kind: 'bar', x: labelCol.name, y: m.name, agg: how(m.name).agg, keepOrder: true, ...(period ? { period } : {}), title: `${m.name} por ${labelCol.name}`, description: `Valor de “${m.name}” em cada linha de “${labelCol.name}”, na ordem do arquivo. Linha sem valor fica sem barra (não é zero).`, score: 88 - i });
     });
   }
   if (labelCol && period) periodCharts(t, prof, labelCol, nums, level, out, id);
   else if (labelCol) {
     // agrupa colunas de mesma ordem de grandeza para compará-las lado a lado
-    const groups = new Map<number, ColProfile[]>();
+    const groups = new Map<string, ColProfile[]>();
+    const antes = new Map<number, string[]>();
     for (const m of nums.filter((x) => x.filled >= 2 && (x.max ?? 0) > 0)) {
-      const k = Math.floor(Math.log10(m.max!));
+      // casos ao lado de porcentagem ou de taxa não é comparação: só entram juntas colunas do mesmo tipo de número
+      const k = `${Math.floor(Math.log10(m.max!))}|${semOf(m.name)?.additive}|${semOf(m.name)?.unit === 'percent' || m.percent}`;
       groups.set(k, [...(groups.get(k) ?? []), m]);
+      const ordem = Math.floor(Math.log10(m.max!));
+      antes.set(ordem, [...(antes.get(ordem) ?? []), m.name]);
     }
+    // a numeração dos gráficos segue a da 0.9.0, para o projeto salvo não esconder outro no lugar; grupo novo ganha identificador pelo conteúdo
+    const numerados = new Map([...antes.values()].filter((g) => g.length >= 2).slice(0, level === 1 ? 1 : 3).map((g) => [g.slice(0, 4).join('|'), id('multi')]));
     [...groups.values()].filter((g) => g.length >= 2).slice(0, level === 1 ? 1 : 3).forEach((g, i) => {
       const cols = g.slice(0, 4);
-      out.push({ id: id('multi'), kind: 'multi', x: labelCol.name, series: cols.map((c) => c.name), keepOrder: true, title: `Comparativo: ${cols.map((c) => c.name).join(' × ')}`, description: `Colunas de ordem de grandeza parecida, lado a lado por “${labelCol.name}”. Linha sem valor fica sem barra (não é zero).`, score: 92 - i });
+      const nomes = cols.map((c) => c.name).join('|');
+      out.push({ id: numerados.get(nomes) ?? `multi:${nomes}`, kind: 'multi', x: labelCol.name, series: cols.map((c) => c.name), keepOrder: true, title: `Comparativo: ${cols.map((c) => c.name).join(' × ')}`, description: `Colunas de ordem de grandeza parecida, lado a lado por “${labelCol.name}”. Linha sem valor fica sem barra (não é zero).`, score: 92 - i });
     });
   }
   if (t.rows.length >= 12) nums.slice(0, level === 1 ? 1 : level === 2 ? 3 : 5).forEach((m, i) => {
     out.push({ id: id('hist'), kind: 'hist', x: m.name, title: `Distribuição de ${m.name}`, description: `Quantos registros caem em cada faixa de “${m.name}”.`, score: 75 - i * 5 });
   });
-  const c0 = cats.find((c) => c.unique <= 25);
-  if (c0 && nums[0] && level >= 2) out.push({ id: id('catnum'), kind: 'hbar', x: c0.name, y: nums[0].name, agg: how(nums[0].name).agg, title: `${nums[0].name} por ${c0.name}`, description: `${how(nums[0].name).word} de “${nums[0].name}” para cada valor de “${c0.name}”.`, score: 80 });
+  const eq = colunasEquivalentes(t, prof);
+  // ano e mês têm gráfico de evolução próprio; com mais de 25 grupos (municípios, bairros) o gráfico mostra os maiores e diz quanto ficou de fora
+  const grupos = cats.filter((c) => !c.period && !eq.has(c.name));
+  const c0 = grupos.find((c) => c.unique <= 25) ?? grupos[0];
+  // a comparação principal usa o total em dinheiro quando a primeira medida é o preço de uma unidade, que só tem média
+  const principal = nums[0] && semOf(nums[0].name)?.unit === 'currency' && !semOf(nums[0].name)?.additive ? (nums.find((m) => semOf(m.name)?.additive && semOf(m.name)?.unit === 'currency') ?? nums[0]) : nums[0];
+  if (c0 && principal && level >= 2) out.push({ id: id('catnum'), kind: 'hbar', x: c0.name, y: principal.name, agg: how(principal.name).agg, title: `${principal.name} por ${c0.name}`, description: `${how(principal.name).word} de “${principal.name}” para cada valor de “${c0.name}”.`, score: 80 });
   // taxa (%) que sai de duas colunas: o gráfico por categoria usa a taxa geral (soma ÷ soma), não a média das taxas das linhas
   if (c0 && level >= 2) {
     for (const r of findRelations(t, prof).filter((x) => x.bad.length === 0 && x.p !== nums[0]?.name && !semOf(x.p)?.additive).slice(0, 2)) {
@@ -82,7 +100,25 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   const inMulti = new Set(out.filter((c) => c.kind === 'multi').flatMap((c) => [...(c.series ?? []), ...(c.lineSeries ?? [])]));
   const final = level >= 3 ? out : out.filter((c) => !(c.id.startsWith('lab') && c.y && inMulti.has(c.y)));
   const limit = period ? (level === 1 ? 6 : level === 2 ? 18 : 26) : level === 1 ? 4 : level === 2 ? 9 : 15;
-  return final.sort((a, b) => b.score - a.score).slice(0, limit).map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
+  // curadoria: completa as perguntas que faltam, tira o que só repetiria outro gráfico e só então aplica o limite
+  // o que a sugestão básica já traz tem preferência: o id dela pode estar guardado em projetos salvos
+  const jaTem = new Set(final.map((s) => assinatura(s, eq)));
+  const novos = level >= 2 && !labelCol ? complementos(t, prof, sem, nums, eq).filter((s) => !jaTem.has(assinatura(s, eq))) : [];
+  const todos = semRepeticao([...final, ...novos], eq);
+  const escolhidos = labelCol ? todos.sort((a, b) => b.score - a.score).slice(0, limit) : escolherVariados(todos, limit, prof);
+  // toda vaga livre vai primeiro para coluna que ainda não aparece em nenhum gráfico
+  const extras = level === 1 ? 0 : (level === 2 ? 12 : 30) + limit - escolhidos.length;
+  const cobertos = completar(escolhidos, todos, t, prof, sem, eq, extras, labelCol?.name);
+  // o que a sugestão básica já mostrava continua no painel se houver espaço, mesmo que as perguntas novas ocupem as primeiras vagas
+  if (level > 1 && !labelCol) {
+    const basicos = semRepeticao(final, eq).sort((a, b) => b.score - a.score).slice(0, limit).filter((s) => todos.includes(s) && !cobertos.includes(s));
+    cobertos.push(...basicos.slice(0, Math.max(0, limit + 12 - cobertos.length)));
+  }
+  // períodos escritos nas colunas: uma linha do tempo e um total por item no lugar de um gráfico para cada mês
+  const tempo = colunasDeTempo(prof, sem);
+  const usa = (s: ChartSpec) => [s.x, s.y, ...(s.series ?? []), ...(s.indicators ?? [])].some((c) => c != null && tempo.includes(c));
+  const finais = labelCol ? cobertos : variarFormas(emOrdem(cobertos, prof), prof);
+  return (tempo.length ? [...graficosDeColunasTempo(t, prof, sem, tempo), ...finais.filter((s) => !usa(s))] : finais).map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
 }
 
 export function pearson(xs: number[], ys: number[]): number {

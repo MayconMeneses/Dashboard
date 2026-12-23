@@ -123,8 +123,13 @@ ok('sem rolagem horizontal da página em 1280, 768 (tablet), 640 (zoom de 200%) 
   assert.deepEqual(pequenos, [], 'alvos menores que 24×24 px: ' + pequenos.join('; '));
   ok('todos os controles têm pelo menos 24 × 24 px');
 
+  // gráfico sem variação vem recolhido: abre pelo teclado
+  for (const s of await p.locator('#charts .verplano:not([open]) > summary').all()) {
+    await s.focus();
+    await p.keyboard.press('Enter');
+  }
   // 4. Filtro por teclado: abrir a tabela de dados de um gráfico e acionar o botão do rótulo
-  const resumo = p.locator('#charts .chart', { has: p.locator('h3', { hasText: 'Registros por uf' }) }).locator('details.data-alt > summary').first();
+  const resumo = p.locator('#charts .chart', { has: p.locator('h3, .subtitulo', { hasText: 'Registros por UF' }) }).locator('details.data-alt > summary').first();
   assert.match(await resumo.innerText(), /filtrar por teclado/);
   await resumo.scrollIntoViewIfNeeded();
   await resumo.focus();

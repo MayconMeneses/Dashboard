@@ -19,7 +19,8 @@ const LABEL: Record<string, string> = {
 /** Escapa CSV e neutraliza injeção de fórmula em planilhas. */
 export function csvCell(v: unknown): string {
   let s = v === null || v === undefined ? '' : String(v);
-  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  // Só texto pode ser fórmula numa planilha; números (inclusive negativos) seguem crus.
+  if (typeof v === 'string' && /^[=+\-@\t\r]/.test(s)) s = `'${s}`;
   return /[",\n\r;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 }
 
@@ -66,6 +67,7 @@ export function registerDataRoutes(app: FastifyInstance, db: Db): void {
       sort: typeof q.sort === 'string' ? q.sort : undefined,
       dir: typeof q.dir === 'string' ? q.dir : undefined,
       includeAddress: q.includeAddress === 'true' && can(user, 'restrito'),
+      includePropertyRef: can(user, 'restrito'),
     });
   });
 
@@ -74,10 +76,11 @@ export function registerDataRoutes(app: FastifyInstance, db: Db): void {
     if (!user) return;
     const q = req.query as Record<string, unknown>;
     const includeAddress = q.includeAddress === 'true' && can(user, 'restrito');
+    const includePropertyRef = can(user, 'restrito');
     const filters = parseFilters(q);
     const active = getActiveImport(db);
-    const rows = getAllRecordsForExport(db, filters, includeAddress);
-    const head = ['origem', 'arquivo_origem', 'versao', 'data_do_arquivo', 'tipo', 'nome', 'localidade', 'data_visita', 'data_exame', 'resultado_busca', 'resultado_exame', 'quantidade', 'fase', 'sexo', 'especie', 'origem_captura', 'ambiente', 'imovel', 'pit', 'latitude', 'longitude', 'possivel_duplicata'];
+    const rows = getAllRecordsForExport(db, filters, includeAddress, includePropertyRef);
+    const head = ['origem', 'arquivo_origem', 'versao', 'data_do_arquivo', 'tipo', 'nome', 'localidade', 'data_visita', 'data_exame', 'resultado_busca', 'resultado_exame', 'quantidade', 'fase', 'sexo', 'especie', 'origem_captura', 'ambiente', ...(includePropertyRef ? ['imovel'] : []), 'pit', 'latitude', 'longitude', 'possivel_duplicata'];
     if (includeAddress) head.push('endereco');
     const lines = [head.join(';')];
     for (const r of rows) {
@@ -87,7 +90,7 @@ export function registerDataRoutes(app: FastifyInstance, db: Db): void {
         LABEL[String(r.type)] ?? r.type, r.name, r.locality_raw, r.visit_date, r.exam_date,
         r.type === 'captura' || r.type === 'visita' ? LABEL[String(r.search_result)] : '',
         r.type === 'captura' ? LABEL[String(r.exam_result)] : '',
-        r.triatomine_count, r.stage, r.sex, r.species, r.channel === 'pit' ? 'PIT' : r.channel === 'captura' ? 'Captura em campanha' : '', ENV[String(r.environment)] ?? '', r.property_ref, r.pit_ref, r.lat, r.lng, r.duplicate_of != null ? 'sim' : '',
+        r.triatomine_count, r.stage, r.sex, r.species, r.channel === 'pit' ? 'PIT' : r.channel === 'captura' ? 'Captura em campanha' : '', ENV[String(r.environment)] ?? '', ...(includePropertyRef ? [r.property_ref] : []), r.pit_ref, r.lat, r.lng, r.duplicate_of != null ? 'sim' : '',
       ];
       if (includeAddress) cells.push(r.address);
       lines.push(cells.map(csvCell).join(';'));

@@ -2,7 +2,7 @@ import {
   ArcElement, BarController, BarElement, CategoryScale, Chart as ChartJS, DoughnutController, Legend, LineController, LineElement, LinearScale, PointElement, Tooltip,
   type ChartConfiguration, type Plugin, type TooltipItem,
 } from 'chart.js';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import { formatNumber } from '../lib/format';
 import { registerPrintHook } from '../lib/printHooks';
 
@@ -73,13 +73,15 @@ registerPrintHook(() => Object.values(ChartJS.instances).forEach((c) => c.resize
 
 function useChart(build: () => ChartConfiguration | null, deps: unknown[]) {
   const ref = useRef<HTMLCanvasElement>(null);
+  // Compara o conteúdo das dependências: arrays recriados com os mesmos valores não recriam o gráfico.
+  const key = JSON.stringify(deps);
   useEffect(() => {
     const cfg = build();
     if (!ref.current || !cfg) return;
     const c = new ChartJS(ref.current, cfg);
     return () => c.destroy();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [key]);
   return ref;
 }
 
@@ -107,11 +109,20 @@ interface BarProps {
   ariaLabel: string;
   /** altura por categoria (barras horizontais) */
   rowHeight?: number;
+  /** permite desabilitar o clique em itens específicos (ex.: chave sem localidade) */
+  canPick?: (i: number) => boolean;
 }
 
 /** Barras finas (horizontais por padrão) ou colunas. */
-export function BarChart({ labels, series, unit, horizontal = true, stacked = false, totals = false, dimmed, onPick, thickness = 12, percent = false, suffix = '', extraTooltip, ariaLabel, rowHeight = 24 }: BarProps) {
+export function BarChart({ labels, series, unit, horizontal = true, stacked = false, totals = false, dimmed, onPick, thickness = 12, percent = false, suffix = '', extraTooltip, ariaLabel, rowHeight = 24, canPick }: BarProps) {
   const height = horizontal ? Math.max(120, labels.length * rowHeight + 70) : 300;
+  const dimKey = labels.map((_, i) => (dimmed?.(i) ? '1' : '0')).join('');
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  const canPickRef = useRef(canPick);
+  canPickRef.current = canPick;
+  const extraTooltipRef = useRef(extraTooltip);
+  extraTooltipRef.current = extraTooltip;
   const ref = useChart(
     () => ({
       type: 'bar',
@@ -165,7 +176,7 @@ export function BarChart({ labels, series, unit, horizontal = true, stacked = fa
                   const total = series.reduce((a, s) => a + (s.data[i] ?? 0), 0);
                   lines.push(`Total: ${formatNumber(total)}`);
                 }
-                const extra = extraTooltip?.(i);
+                const extra = extraTooltipRef.current?.(i);
                 if (extra) lines.push(extra);
                 return lines;
               },
@@ -175,15 +186,17 @@ export function BarChart({ labels, series, unit, horizontal = true, stacked = fa
         },
         onClick: (_e, els) => {
           const el = els[0];
-          if (el && onPick) onPick(el.index);
+          const pick = onPickRef.current;
+          if (el && pick && (!canPickRef.current || canPickRef.current(el.index))) pick(el.index);
         },
         onHover: (e, els) => {
           const t = e.native?.target as HTMLElement | undefined;
-          if (t) t.style.cursor = onPick && els.length ? 'pointer' : 'default';
+          const i = els[0]?.index;
+          if (t) t.style.cursor = onPickRef.current && i !== undefined && (!canPickRef.current || canPickRef.current(i)) ? 'pointer' : 'default';
         },
       },
     }),
-    [labels, series, horizontal, stacked, totals, dimmed, onPick, thickness, percent, suffix, unit, extraTooltip, rowHeight],
+    [labels, series, horizontal, stacked, totals, dimKey, thickness, percent, suffix, unit, rowHeight],
   );
   return (
     <div style={{ height, position: 'relative' }}>
@@ -206,6 +219,9 @@ interface DonutProps {
 
 export function DonutChart({ labels, values, colors, unit, centerText, centerSub, dimmed, onPick, ariaLabel }: DonutProps) {
   const total = values.reduce((a, b) => a + b, 0);
+  const dimKey = labels.map((_, i) => (dimmed?.(i) ? '1' : '0')).join('');
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
   const ref = useChart(
     () => ({
       type: 'doughnut',
@@ -223,15 +239,15 @@ export function DonutChart({ labels, values, colors, unit, centerText, centerSub
         },
         onClick: (_e, els) => {
           const el = els[0];
-          if (el && onPick) onPick(el.index);
+          if (el && onPickRef.current) onPickRef.current(el.index);
         },
         onHover: (e, els) => {
           const t = e.native?.target as HTMLElement | undefined;
-          if (t) t.style.cursor = onPick && els.length ? 'pointer' : 'default';
+          if (t) t.style.cursor = onPickRef.current && els.length ? 'pointer' : 'default';
         },
       },
     }),
-    [labels, values, colors, centerText, centerSub, dimmed, onPick, unit, total],
+    [labels, values, colors, centerText, centerSub, dimKey, unit, total],
   );
   return (
     <div style={{ height: 280, position: 'relative' }}>
@@ -255,6 +271,11 @@ interface ComboProps {
 
 /** Colunas agrupadas (eixo esquerdo) + linha em % (eixo direito). */
 export function ComboChart({ labels, bars, line, unit, unitRight, extraTooltip, dimmed, onPick, ariaLabel }: ComboProps) {
+  const dimKey = labels.map((_, i) => (dimmed?.(i) ? '1' : '0')).join('');
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  const extraTooltipRef = useRef(extraTooltip);
+  extraTooltipRef.current = extraTooltip;
   const ref = useChart(
     () => ({
       type: 'bar',
@@ -281,7 +302,7 @@ export function ComboChart({ labels, bars, line, unit, unitRight, extraTooltip, 
             callbacks: {
               label: (c) => (c.dataset.yAxisID === 'y2' ? `${c.dataset.label}: ${c.raw === null ? 'sem exames' : `${formatNumber(Number(c.raw))}%`}` : `${c.dataset.label}: ${formatNumber(Number(c.raw))}`),
               footer: (items) => {
-                const x = extraTooltip?.(items[0]?.dataIndex ?? 0);
+                const x = extraTooltipRef.current?.(items[0]?.dataIndex ?? 0);
                 return x ? [x] : [];
               },
             },
@@ -289,11 +310,11 @@ export function ComboChart({ labels, bars, line, unit, unitRight, extraTooltip, 
         },
         onClick: (_e, els) => {
           const el = els[0];
-          if (el && onPick) onPick(el.index);
+          if (el && onPickRef.current) onPickRef.current(el.index);
         },
       },
     }),
-    [labels, bars, line, unit, unitRight, extraTooltip, dimmed, onPick],
+    [labels, bars, line, unit, unitRight, dimKey],
   );
   return (
     <div style={{ height: 320, position: 'relative' }}>
@@ -303,25 +324,33 @@ export function ComboChart({ labels, bars, line, unit, unitRight, extraTooltip, 
 }
 
 export function downloadCanvasPng(host: HTMLElement | null, name: string) {
-  const src = host?.querySelector('canvas');
-  if (!src) return;
+  const sources = host ? Array.from(host.querySelectorAll('canvas')).filter((c) => c.width > 0 && c.height > 0) : [];
+  if (!sources.length) return false;
+  const gap = 16;
+  const width = Math.max(...sources.map((c) => c.width));
+  const height = sources.reduce((a, c) => a + c.height, 0) + gap * (sources.length - 1);
   const out = document.createElement('canvas');
-  out.width = src.width;
-  out.height = src.height;
+  out.width = width;
+  out.height = height;
   const ctx = out.getContext('2d')!;
   ctx.fillStyle = css('--surface', '#ffffff');
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.drawImage(src, 0, 0);
+  let y = 0;
+  for (const src of sources) {
+    ctx.drawImage(src, Math.round((width - src.width) / 2), y);
+    y += src.height + gap;
+  }
   const a = document.createElement('a');
   a.href = out.toDataURL('image/png');
   a.download = `${name}.png`;
   a.click();
+  return true;
 }
 
 export function downloadCsv(head: string[], rows: (string | number | null)[][], name: string) {
   const cell = (v: string | number | null) => {
     let s = v === null ? '' : String(v);
-    if (/^[=+\-@]/.test(s)) s = `'${s}`;
+    if (typeof v === 'string' && /^[=+\-@]/.test(s)) s = `'${s}`;
     return /[";\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   };
   const text = '﻿' + [head, ...rows].map((r) => r.map(cell).join(';')).join('\r\n') + '\r\n';
@@ -331,5 +360,3 @@ export function downloadCsv(head: string[], rows: (string | number | null)[][], 
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-
-export type { ReactNode };

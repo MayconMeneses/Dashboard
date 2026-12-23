@@ -94,8 +94,10 @@ export function analytics(rec: SnapshotRec[], f: Filters): Analytics {
   const negativos = all.filter((r) => r.exam_result === 'negativo').length;
 
   // --- por localidade (sem o filtro de localidade)
+  // Os imóveis vêm dos pontos de localidade do próprio período filtrado, para o denominador
+  // de "capturas por 100 imóveis" acompanhar o numerador.
   const imoveis = new Map<string, number>();
-  for (const r of rec) if (r.type === 'localidade' && r.locality_key && r.property_count != null) imoveis.set(r.locality_key, Math.max(imoveis.get(r.locality_key) ?? 0, r.property_count));
+  for (const r of select(rec, { from: f.from, to: f.to, layers: ['localidade'] })) if (r.locality_key && r.property_count != null) imoveis.set(r.locality_key, Math.max(imoveis.get(r.locality_key) ?? 0, r.property_count));
   const imoveisFiltrados = [...imoveis].filter(([k]) => !f.locality || k === f.locality);
   const loc = new Map<string, ExamCounts & { name: string }>();
   for (const r of captures(rec, { ...f, locality: undefined })) {

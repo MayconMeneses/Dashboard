@@ -1,8 +1,8 @@
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { audit } from '../audit.js';
-import { hashPassword, requirePermission } from '../auth.js';
-import { createBackup } from '../backup.js';
+import { COOKIE, destroyOtherSessions, hashPassword, requirePermission } from '../auth.js';
+import { BackupTooLargeError, createBackup } from '../backup.js';
 import type { Config } from '../config.js';
 import type { Db } from '../db.js';
 import { ServiceError } from '../services/importer.js';
@@ -59,8 +59,13 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db, cfg: Config): 
     if (u.id === me.id && (newRole !== u.role || !newActive)) throw new ServiceError(409, 'proprio_usuario', 'Você não pode desativar nem rebaixar a si mesmo. Peça a outro administrador.');
     if (u.role === 'admin' && u.active === 1 && (newRole !== 'admin' || !newActive) && activeAdmins(u.id) === 0) throw new ServiceError(409, 'ultimo_admin', 'É preciso manter pelo menos um administrador ativo.');
     db.prepare('UPDATE users SET role = ?, active = ?, password_hash = COALESCE(?, password_hash) WHERE id = ?').run(newRole, newActive ? 1 : 0, b.data.password ? hashPassword(b.data.password) : null, id);
-    // Mudou perfil, situação ou senha: encerra as sessões abertas desse usuário.
-    if (b.data.role !== undefined || b.data.active !== undefined || b.data.password !== undefined) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    // Mudou perfil ou situação: encerra todas as sessões. Troca de senha do próprio usuário mantém a sessão atual.
+    if (b.data.role !== undefined || b.data.active !== undefined) db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    else if (b.data.password !== undefined) {
+      const keep = req.cookies[COOKIE];
+      if (u.id === me.id && keep) destroyOtherSessions(db, id, keep);
+      else db.prepare('DELETE FROM sessions WHERE user_id = ?').run(id);
+    }
     audit(db, me, 'usuario_alterado', `user:${id}`, { role: b.data.role, active: b.data.active, senhaRedefinida: b.data.password !== undefined });
     return { ok: true };
   });
@@ -72,7 +77,8 @@ export function registerAdminRoutes(app: FastifyInstance, db: Db, cfg: Config): 
     try {
       b = createBackup(db, cfg);
     } catch (e) {
-      throw new ServiceError(413, 'backup_grande', (e as Error).message);
+      if (e instanceof BackupTooLargeError) throw new ServiceError(413, 'backup_grande', e.message);
+      throw new ServiceError(500, 'erro_interno', 'Não foi possível gerar o backup. Tente novamente.');
     }
     audit(db, me, 'backup_baixado', undefined, { arquivo: b.name, bytes: b.bytes.length });
     return reply.header('Content-Type', 'application/zip').header('Content-Disposition', `attachment; filename="${b.name}"`).send(Buffer.from(b.bytes));
