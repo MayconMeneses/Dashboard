@@ -22,14 +22,17 @@ export function semVariacao(s: ChartSpec, d?: SeriesData): boolean {
 export function mesesParciais(s: ChartSpec, t: Table): { inicio: boolean; fim: boolean } {
   let min = Infinity;
   let max = -Infinity;
+  const dias0 = new Set<number>();
   for (const r of t.rows) {
     const x = toDate(r[s.x!] ?? null);
     const n = x == null ? Number.NaN : Number(x);
     if (Number.isNaN(n)) continue;
+    dias0.add(new Date(n).getUTCDate());
     if (n < min) min = n;
     if (n > max) max = n;
   }
-  if (!Number.isFinite(min)) return { inicio: false, fim: false };
+  // dado mensal (sempre o mesmo dia): cada linha já é o mês inteiro
+  if (!Number.isFinite(min) || dias0.size === 1) return { inicio: false, fim: false };
   const a = new Date(min);
   const z = new Date(max);
   const dias = new Date(Date.UTC(z.getUTCFullYear(), z.getUTCMonth() + 1, 0)).getUTCDate();
@@ -38,7 +41,7 @@ export function mesesParciais(s: ChartSpec, t: Table): { inicio: boolean; fim: b
 
 function evolucao(s: ChartSpec, t: Table, d: SeriesData): string {
   let pts = d.values.map((v, i) => ({ v, l: rotulo(s, d.labels[i]!) })).filter((p) => ok(p.v));
-  if (s.kind === 'line' && somavel(s) && s.x) {
+  if (s.kind === 'line' && !s.passo && somavel(s) && s.x) {
     const { inicio, fim } = mesesParciais(s, t);
     const inteiros = pts.slice(inicio ? 1 : 0, fim ? -1 : undefined);
     if (inteiros.length < 2) return '';
@@ -53,6 +56,8 @@ function evolucao(s: ChartSpec, t: Table, d: SeriesData): string {
   const low = pts.reduce((x, y) => (y.v < x.v ? y : x));
   if (top.v === low.v) return `${nome}: sem mudança entre ${a.l} e ${z.l}`;
   const pico = `${nome}: pico em ${top.l} (${val(top.v)})`;
+  // um dia isolado não mostra tendência: comparar só o primeiro com o último enganaria
+  if (s.passo === 'dia') return low.v > 0 && (top.v - low.v) / top.v <= 0.1 ? `${nome}: estável entre ${a.l} e ${z.l}` : pico;
   if (low.v < 0 || a.v <= 0) return pico;
   // o meio foge das pontas: dizer só “alta” ou “queda” entre elas esconderia o que aconteceu
   const subiu = top.v >= Math.max(a.v, z.v) * 1.25;
@@ -82,7 +87,8 @@ function itens(s: ChartSpec, t: Table, d: SeriesData): string {
   const menor = Math.min(...v.map(([n]) => n));
   const [quais, empate] = quem(d.labels.map((l) => rotulo(s, l)), v, maior);
   if (!somavel(s)) {
-    const qual = { mean: 'média', median: 'mediana', ratio: 'taxa', max: 'valor' }[s.agg as string];
+    // uma linha por item: não houve média, o número é o do próprio arquivo
+    const qual = s.agg === 'mean' && t.rows.length === d.values.length ? 'valor' : { mean: 'média', median: 'mediana', ratio: 'taxa', max: 'valor' }[s.agg as string];
     if (qual && maior === menor) return `${tema}: mesm${qual === 'valor' ? 'o' : 'a'} ${qual} em todos (${val(maior)})`;
     return qual ? `${tema}: maior ${qual} em ${quais} (${val(maior)})` : '';
   }

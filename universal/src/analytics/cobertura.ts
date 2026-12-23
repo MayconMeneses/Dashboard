@@ -1,3 +1,4 @@
+import { passoDoTempo, textoDoPasso } from './passo.js';
 import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { colunasEquivalentes } from './curadoria.js';
 import { fmtNum } from './format.js';
@@ -40,6 +41,7 @@ export function semGrafico(t: Table, p: ColProfile, s: Semantic, eq: Map<string,
   if (!p.filled) return 'Coluna vazia: não há o que mostrar.';
   if (p.unique === 1) return 'Tem o mesmo valor em todas as linhas preenchidas: não há o que comparar.';
   if (eq.has(p.name)) return `Diz o mesmo que “${eq.get(p.name)}”: um gráfico só repetiria a informação.`;
+  if (s.role === 'text' && (p.type === 'number' || p.type === 'integer')) return s.reasons.join(' ');
   if (s.role === 'geo') return 'Coordenada: só faz sentido no mapa, junto com o seu par.';
   if (textoLongo(t, p)) return 'Texto livre, quase sem repetição: leia os textos na tabela de dados.';
   if (s.role === 'identifier') return 'Identifica cada registro (código, nome ou número): serve para localizar, não para comparar.';
@@ -53,13 +55,17 @@ function graficoPara(t: Table, p: ColProfile, s: Semantic, grupo: ColProfile | u
   const n = p.name;
   if (s.role === 'measure') {
     const agg = aggFor(s);
-    if (rotulo) return { id: `cob:${n}`, kind: 'bar', x: rotulo, y: n, agg: 'sum', keepOrder: true, title: `${n} por ${rotulo}`, description: `Valor de “${n}” em cada linha de “${rotulo}”, na ordem do arquivo. Linha sem valor fica sem barra (não é zero).`, score: 40 };
+    if (rotulo) return { id: `cob:${n}`, kind: 'bar', x: rotulo, y: n, agg, keepOrder: true, title: `${n} por ${rotulo}`, description: `Valor de “${n}” em cada linha de “${rotulo}”, na ordem do arquivo. Linha sem valor fica sem barra (não é zero).`, score: 40 };
     if (t.rows.length >= 12 && (agg === 'mean' || !grupo)) return { id: `cob:${n}`, kind: 'hist', x: n, title: `Distribuição de ${n}`, description: `Quantos registros caem em cada faixa de “${n}”.`, score: 40 };
     if (grupo) return { id: `cob:${n}`, kind: 'hbar', x: grupo.name, y: n, agg, title: `${n} por ${grupo.name}`, description: `${agg === 'mean' ? 'Média' : 'Soma'} de “${n}” para cada valor de “${grupo.name}”.`, score: 40 };
     return { id: `cob:${n}`, kind: 'hist', x: n, title: `Distribuição de ${n}`, description: `Quantos registros caem em cada faixa de “${n}”.`, score: 40 };
   }
-  if (p.type === 'date') return { id: `cob:${n}`, kind: 'line', x: n, agg: 'count', title: `Registros por mês – ${n}`, description: 'Quantidade de registros em cada mês; meses sem registro aparecem como zero.', score: 40 };
-  if (s.role === 'text' || p.unique > 60) return { id: `cob:${n}`, kind: 'hbar', x: n, agg: 'count', title: `Mais frequentes em ${n}`, description: `Os valores que mais se repetem em “${n}”.`, score: 40 };
+  if (p.type === 'date') {
+    const passo = passoDoTempo(t, n);
+    const tx = textoDoPasso(passo);
+    return { id: `cob:${n}`, kind: 'line', x: n, agg: 'count', ...(passo ? { passo } : {}), title: `Registros ${tx.por} – ${n}`, description: `Quantidade de registros ${tx.cada}; ${tx.vazios}.`, score: 40 };
+  }
+  if (s.role === 'text' || (p.unique > 60 && !p.period)) return { id: `cob:${n}`, kind: 'hbar', x: n, agg: 'count', title: `Mais frequentes em ${n}`, description: `Os valores que mais se repetem em “${n}”.`, score: 40 };
   return { id: `cob:${n}`, kind: 'pivot', style: 'hbar', x: n, agg: 'count', ...(p.period ? { period: true, keepOrder: true, chrono: true } : {}), title: `Registros por ${n}`, description: `Quantos registros há para cada valor de “${n}”${p.period ? ', em ordem de tempo' : ' (até 25 valores mais frequentes)'}.`, score: 40 };
 }
 

@@ -1,6 +1,7 @@
+import { chaveDoPasso, sequencia } from './passo.js';
 import { VALUE_COL } from '../grid.js';
 import { toDate, toNumber } from '../profile.js';
-import type { ChartSpec, Row, Table } from '../types.js';
+import type { Cell, ChartSpec, Row, Table } from '../types.js';
 import { maxOf, minOf } from '../util.js';
 import { fmtNum } from './format.js';
 
@@ -56,7 +57,6 @@ export function faixasRedondas(lo: number, hi: number, max: number): { inicio: n
   return { inicio: lo, passo: (hi - lo) / max, n: max };
 }
 
-export const monthKey = (ts: number) => new Date(ts).toISOString().slice(0, 7);
 
 export type Agg = Exclude<NonNullable<ChartSpec['agg']>, 'ratio'>;
 /** Acumulador de um grupo: o suficiente para soma, média, mínimo, máximo e (guardando os valores) mediana. */
@@ -137,6 +137,7 @@ function ratioData(t: Table, spec: ChartSpec): SeriesData {
 
 /** Calcula os dados de um gráfico. Valores ausentes ficam de fora (nunca viram zero). */
 export function chartData(t: Table, spec: ChartSpec): SeriesData {
+  if (spec.porColunas) return dadosDeColunasTempo(t, spec);
   if (spec.kind === 'pivot') return pivotData(t, spec);
   if (spec.agg === 'ratio' && spec.ratio && spec.x && spec.kind !== 'line') return ratioData(t, spec);
   const how = (spec.agg ?? 'count') as Agg;
@@ -181,13 +182,10 @@ export function chartData(t: Table, spec: ChartSpec): SeriesData {
     return { labels: [spec.part.part, `Restante de “${spec.part.whole}”`], values: [pt, w - pt] };
   }
   if (spec.kind === 'line' && spec.x) {
-    const m = agg(t.rows, (r) => { const d = toDate(r[spec.x!] ?? null); return d == null ? null : monthKey(d); }, num(spec.y), how);
+    const m = agg(t.rows, (r) => { const d = toDate(r[spec.x!] ?? null); return d == null ? null : chaveDoPasso(d, spec.passo); }, num(spec.y), how);
     const keys = [...m.keys()].sort();
     if (!keys.length) return { labels: [], values: [] };
-    const labels: string[] = [];
-    const [y0, mo0] = keys[0]!.split('-').map(Number) as [number, number];
-    const [y1, mo1] = keys[keys.length - 1]!.split('-').map(Number) as [number, number];
-    for (let y = y0, mo = mo0; y < y1 || (y === y1 && mo <= mo1); mo === 12 ? (y++, (mo = 1)) : mo++) labels.push(`${y}-${String(mo).padStart(2, '0')}`);
+    const labels = sequencia(keys[0]!, keys[keys.length - 1]!, spec.passo);
     return { labels, values: labels.map((l) => (m.get(l) ? finish(how, m.get(l)!) : how === 'count' || how === 'sum' ? 0 : Number.NaN)) };
   }
   if (spec.kind === 'hist' && spec.x) {
@@ -286,5 +284,28 @@ export function pivotData(t: Table, spec: ChartSpec): SeriesData {
     labels: order,
     values: order.map((k) => sum((r) => String(r[x]) === k)),
     datasets: seriesKeys.map((sk) => ({ label: sk, values: order.map((k) => sum((r) => String(r[x]) === k && String(r[spec.seriesBy!]) === sk)) })),
+  };
+}
+
+const MEDIDA = '\u0000valor';
+
+const juntar = (r: Row, cols: string[], media: boolean): Cell => {
+  const v = cols.map((c) => toNumber(r[c] ?? null)).filter((x): x is number => x != null);
+  if (!v.length) return null;
+  const s = v.reduce((a, b) => a + b, 0);
+  return media ? s / v.length : s;
+};
+
+/** Dados dos gráficos que leem os períodos escritos nas colunas: sem `x`, um ponto por período; com `x`, um valor por item. */
+function dadosDeColunasTempo(t: Table, spec: ChartSpec): SeriesData {
+  const cols = spec.series ?? [];
+  const media = spec.agg === 'mean';
+  if (spec.x) return pivotData({ ...t, rows: t.rows.map((r) => ({ ...r, [MEDIDA]: juntar(r, cols, media) })) }, { ...spec, y: MEDIDA });
+  return {
+    labels: cols,
+    values: cols.map((c) => {
+      const v = t.rows.map((r) => toNumber(r[c] ?? null)).filter((x): x is number => x != null);
+      return v.length ? v.reduce((a, b) => a + b, 0) / (media ? v.length : 1) : Number.NaN;
+    }),
   };
 }

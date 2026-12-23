@@ -2,7 +2,31 @@ import type { Cell, ColProfile, ColType, Row, Table } from './types.js';
 import { maxOf, minOf } from './util.js';
 
 const DATE_RES = [/^\d{4}-\d{2}-\d{2}([T ]\d{2}:\d{2}(:\d{2})?)?/, /^\d{1,2}\/\d{1,2}\/\d{2,4}$/];
+/** dd/mm/aaaa, com ou sem hora */
+const DATA_BARRA = /^(\d{1,2})\/(\d{1,2})\/(\d{2,4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+/** dd.mm.aaaa e dd-mm-aaaa: só com ano de 4 dígitos, para não confundir com número nem versão */
+const DATA_PONTO = /^(\d{1,2})[.-](\d{1,2})[.-](\d{4})(?:[ T,]+(\d{1,2}):(\d{2})(?::(\d{2}))?)?$/;
+const MES3 = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+
+/** “03/2025”, “mar/25” e “março de 2025” são o mês inteiro: contam como o dia 1º. */
+function mesEAno(s: string): number | null {
+  const n = /^(\d{1,2})\/(\d{4})$/.exec(s);
+  if (n) return Number(n[1]) >= 1 && Number(n[1]) <= 12 && Number(n[2]) >= 1900 && Number(n[2]) <= 2100 ? Date.UTC(Number(n[2]), Number(n[1]) - 1, 1) : null;
+  const p = /^(\p{L}{3,9})\.?(?:\s*[/\-.]\s*|\s+de\s+|\s+)(\d{4}|\d{2})$/u.exec(s);
+  if (!p || !MONTH_NAMES.has(p[1]!.toLowerCase())) return null;
+  return Date.UTC(p[2]!.length === 2 ? 2000 + Number(p[2]) : Number(p[2]), MES3.indexOf(p[1]!.toLowerCase().slice(0, 3)), 1);
+}
+
+/** Posição no tempo de um nome de coluna (“Jan”, “mar/25”, “2023”); null quando não é período. */
+export function ordemNoTempo(nome: string): number | null {
+  const s = nome.trim().toLowerCase();
+  if (/^(19|20)\d{2}$/.test(s)) return Date.UTC(Number(s), 0, 1);
+  if (MONTH_NAMES.has(s.replace(/\.$/, ''))) return MES3.indexOf(s.slice(0, 3));
+  return mesEAno(s);
+}
+
 const BOOL = new Set(['sim', 'não', 'nao', 'true', 'false', 'yes', 'no', 's', 'n']);
+const MONTH_NAMES = new Set(['janeiro', 'fevereiro', 'março', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']);
 /** marcadores comuns de "sem informação": contam como vazio, não como valor inválido */
 export const MISSING_TOKENS = new Set(['n/d', 'nd', 'n/a', 'na', 's/i', 'si', '-', '--', '—', 'sem dado', 'sem dados', 'não informado', 'nao informado', 'null', 'nan']);
 export const isMissingToken = (v: unknown) => typeof v === 'string' && MISSING_TOKENS.has(v.trim().toLowerCase());
@@ -26,26 +50,44 @@ export function toDate(v: Cell): number | null {
   if (v instanceof Date) return v.getTime();
   if (typeof v !== 'string') return null;
   const s = v.trim();
-  const sl = s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);
+  const sl = s.match(DATA_BARRA) ?? s.match(DATA_PONTO);
   if (sl) {
     const [a, b] = [Number(sl[1]), Number(sl[2])];
     const [day, month] = locale.dateOrder === 'dmy' ? [a, b] : [b, a];
     const y = Number(sl[3]!.length === 2 ? '20' + sl[3] : sl[3]);
     const d = new Date(Date.UTC(y, month - 1, day));
-    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d.getTime() : null;
+    const hora = (Number(sl[4] ?? 0) * 60 + Number(sl[5] ?? 0)) * 60000 + Number(sl[6] ?? 0) * 1000;
+    return d.getUTCMonth() === month - 1 && d.getUTCDate() === day ? d.getTime() + hora : null;
   }
+  const ma = mesEAno(s);
+  if (ma != null) return ma;
   if (DATE_RES[0]!.test(s)) {
-    const t = Date.parse(s);
+    // sem fuso escrito, vale a hora do arquivo: ler no fuso do computador jogaria a noite do último dia para o mês seguinte
+    const t = Date.parse(/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(s) ? `${s.replace(' ', 'T')}Z` : s);
     return Number.isNaN(t) ? null : t;
   }
   return null;
+}
+
+/** símbolo de moeda no começo ou no fim do valor */
+export const MOEDA = /^[\s(+-]*(R\$|US\$|\$|€|£)|\d\s*(€|£)\)?\s*$/;
+
+/** Tira moeda, % e sinais de escrita: “-R$ 10,00”, “R$ -10,00”, “1.234,50 €” e o negativo contábil “(1.000,00)”. */
+function numeroLimpo(v: string): string {
+  let s = v.trim();
+  if (/^-?\d+$/.test(s)) return s;
+  const contabil = /^\((.*\d[.,]\d.*|.*[$€£].*)\)$/.exec(s);
+  if (contabil) s = contabil[1]!;
+  const m = /^([+-]?)\s*(?:R\$|US\$|\$|€|£)?\s*([+-]?)\s*(\d[\d.,]*)\s*(?:%|€|£)?$/.exec(s.trim());
+  if (!m || (m[1] && m[2])) return s;
+  return ((m[1] === '-' || m[2] === '-') !== !!contabil ? '-' : '') + m[3]!;
 }
 
 /** Converte célula em número. Formatos inequívocos (1.234,56 e 1,234.56) são sempre aceitos; os ambíguos seguem `locale.numbers`. */
 export function toNumber(v: Cell): number | null {
   if (typeof v === 'number') return Number.isFinite(v) ? v : null;
   if (typeof v !== 'string') return null;
-  const s = v.trim().replace(/^R\$\s*/, '').replace(/^US\$\s*/, '').replace(/%$/, '');
+  const s = numeroLimpo(v);
   if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s)) return Number(s.replace(/\./g, '').replace(',', '.')); // 1.234,56
   if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) return Number(s.replace(/,/g, '')); // 1,234.56
   if (locale.numbers === 'br') {
@@ -73,7 +115,7 @@ export function inferLocale(tables: Table[]): LocaleInfo {
         const v = r[c];
         if (typeof v !== 'string') continue;
         if (++seen > 30000) break;
-        const sl = v.match(/^(\d{1,2})\/(\d{1,2})\/\d{2,4}$/);
+        const sl = v.trim().match(DATA_BARRA);
         if (sl) {
           const [a, b] = [Number(sl[1]), Number(sl[2])];
           if (a > 12 && b <= 12) dmyOnly++;
@@ -81,7 +123,7 @@ export function inferLocale(tables: Table[]): LocaleInfo {
           else if (a <= 12 && b <= 12) both++;
           continue;
         }
-        const s = v.trim();
+        const s = numeroLimpo(v);
         if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(s)) usEvidence++;
         else if (/^-?\d{1,3}(\.\d{3})+,\d+$/.test(s) || /^-?\d+,\d{1,2}$/.test(s)) brEvidence++;
         else if (/^-?\d{1,3}\.\d{3}$/.test(s)) dotThousands++;
@@ -100,7 +142,6 @@ export function inferLocale(tables: Table[]): LocaleInfo {
   };
 }
 
-const MONTH_NAMES = new Set(['janeiro', 'fevereiro', 'março', 'marco', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro', 'jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez']);
 
 function median(sorted: number[]): number {
   const m = Math.floor(sorted.length / 2);
@@ -123,7 +164,7 @@ export function profileColumn(name: string, rows: Row[], geo?: Table['geo'], for
 
   let type: ColType;
   if (vals.every((v) => typeof v === 'boolean') || (base.unique <= 2 && vals.every((v) => BOOL.has(String(v).toLowerCase())))) type = 'boolean';
-  else if (frac(nums) >= 0.8 && vals.some((v) => typeof v === 'number' || /^(R\$\s*|US\$\s*)?-?[\d.,]+\s*%?$/.test(String(v)))) {
+  else if (frac(nums) >= 0.8 && vals.some((v) => typeof v === 'number' || /^[\s(+-]*(R\$|US\$|\$|€|£)?\s*-?[\d.,]+\s*[%€£]?\)?$/.test(String(v)))) {
     type = nums.every((n) => n == null || Number.isInteger(n)) ? 'integer' : 'number';
   } else if (frac(dates) >= 0.9) type = 'date';
   else if (base.unique <= Math.max(20, filled * 0.05) && base.unique < filled) type = 'category';
@@ -138,8 +179,8 @@ export function profileColumn(name: string, rows: Row[], geo?: Table['geo'], for
   // código/identificador numérico: inteiros quase todos distintos
   if (type === 'integer' && base.unique >= filled * 0.95 && filled > 5 && /(^id$|^id[_ ]|código|codigo|cod\b|\bid$)/.test(lname)) type = 'id';
   // ano (2024) ou mês por extenso, todos distintos: é eixo de período, não medida
-  const isYear = (type === 'integer' || type === 'category' || type === 'text') && /^(ano|anos|year|exerc[ií]cio)$/i.test(lname.trim()) && vals.every((v) => /^(19|20)\d{2}$/.test(String(v).trim()));
-  const isMonth = (type === 'category' || type === 'text') && base.unique >= 3 && vals.every((v) => MONTH_NAMES.has(String(v).trim().toLowerCase().replace(/\.$/, '')));
+  const isYear = (type === 'integer' || type === 'category' || type === 'text') && /(^|[\s_.-])(anos?|year|exerc[ií]cio|safra|biênio|bienio|temporada)($|[\s_.-])/i.test(lname) && vals.every((v) => /^(1[5-9]|20)\d{2}(\s?[/-]\s?((1[5-9]|20)\d{2}|\d{2}))?$/.test(String(v).trim()));
+  const isMonth = (type === 'category' || type === 'text' || type === 'id') && base.unique >= 3 && vals.every((v) => MONTH_NAMES.has(String(v).trim().toLowerCase().replace(/\.$/, '')));
   // mês, semana, trimestre… em número: é posição no calendário, não quantidade para somar
   const LIMITE: [RegExp, number][] = [[/^(n[ºo°]?\.? ?(do )?)?(m[eê]s|month)$/i, 12], [/^(semana|sem\.?|se)( epidemiol[oó]gica| epid\.?)?$/i, 53], [/^trimestre$/i, 4], [/^bimestre$/i, 6], [/^semestre$/i, 2]];
   const teto = LIMITE.find(([re]) => re.test(lname.trim()))?.[1];

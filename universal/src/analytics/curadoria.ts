@@ -1,3 +1,4 @@
+import { nascimento, passoDoTempo, textoDoPasso } from './passo.js';
 import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { aggFor, type Semantic } from './semantic.js';
 
@@ -117,13 +118,21 @@ export function complementos(t: Table, prof: ColProfile[], sem: Semantic[], nums
   const semDe = (n: string) => sem.find((s) => s.name === n);
   const cats = prof.filter((p) => p.type === 'category' && p.unique >= 2 && p.unique < p.filled && !eq.has(p.name)).sort((a, b) => a.unique - b.unique);
   const principal = nums.find((m) => semDe(m.name)?.unit === 'currency') ?? nums[0];
-  const data = prof.find((p) => p.type === 'date');
+  const data = prof.find((p) => p.type === 'date' && !nascimento(p.name));
+  const passo = data ? passoDoTempo(t, data.name) : undefined;
+  const tx = textoDoPasso(passo);
   const periodos = prof.filter((p) => p.period && p.unique >= 3 && p.unique < p.filled);
   if (principal) {
     const agg = aggFor(semDe(principal.name));
     const conta = agg === 'mean' ? 'Média' : 'Soma';
-    if (data) out.push({ id: `evo:${data.name}:${principal.name}`, kind: 'line', x: data.name, y: principal.name, agg, title: `${principal.name} por mês`, description: `${conta} de “${principal.name}” em cada mês.`, score: 88 });
+    if (data) out.push({ id: `evo:${data.name}:${principal.name}`, kind: 'line', x: data.name, y: principal.name, agg, ...(passo ? { passo } : {}), title: `${principal.name} ${tx.por}`, description: `${conta} de “${principal.name}” ${tx.cada}.`, score: 88 });
     else for (const periodo of periodos.slice(0, 2)) out.push({ id: `evo:${periodo.name}:${principal.name}`, kind: 'pivot', x: periodo.name, y: principal.name, agg, period: true, keepOrder: true, chrono: true, title: `${principal.name} por ${periodo.name}`, description: `${conta} de “${principal.name}” em cada valor de “${periodo.name}”, em ordem de tempo.`, score: 87 });
+    // as outras quantidades somáveis também têm história no tempo: até duas, abaixo da principal
+    const tempo = data ?? periodos[0];
+    if (tempo) for (const m of nums.filter((x) => x.name !== principal.name && semDe(x.name)?.additive).slice(0, 2)) {
+      const comum = { id: `evo:${tempo.name}:${m.name}`, x: tempo.name, y: m.name, agg: 'sum' as const, description: `Soma de “${m.name}” ${data ? tx.cada : `em cada “${tempo.name}”, em ordem de tempo`}.`, score: 58 };
+      out.push(data ? { ...comum, kind: 'line', ...(passo ? { passo } : {}), title: `${m.name} ${tx.por}` } : { ...comum, kind: 'pivot', period: true, keepOrder: true, chrono: true, title: `${m.name} por ${tempo.name}` });
+    }
     const usada = cats.find((c) => c.unique <= 25)?.name;
     const outra = cats.find((c) => c.name !== usada && c.unique >= 3 && c.unique <= 25);
     if (outra && principal !== nums[0]) out.push({ id: `med:${outra.name}:${principal.name}`, kind: 'hbar', x: outra.name, y: principal.name, agg, title: `${principal.name} por ${outra.name}`, description: `${conta} de “${principal.name}” para cada valor de “${outra.name}”.`, score: 82 });

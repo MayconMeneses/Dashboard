@@ -5,9 +5,11 @@ import { valorDe } from './nomes.js';
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/** “2026-01” vira “jan/2026”; qualquer outro rótulo passa sem mudança. */
+/** “2026-01” vira “jan/2026”; “2026-01-15” vira “15/01/2026”; qualquer outro rótulo passa sem mudança. */
 export function mesBr(label: string): string {
   const m = /^(\d{4})-(0[1-9]|1[0-2])$/.exec(label);
+  const dia = /^(\d{4})-(\d{2})-(\d{2})$/.exec(label);
+  if (dia) return `${dia[3]}/${dia[2]}/${dia[1]}`;
   return m ? `${MESES[Number(m[2]) - 1]}/${m[1]}` : label;
 }
 

@@ -123,6 +123,10 @@ export interface ChartSpec {
   row?: number;
   /** colunas comparadas lado a lado (kind 'multi') */
   series?: string[];
+  /** kind 'line': tamanho de cada ponto do tempo, quando não é o mês; ver passo.ts */
+  passo?: 'dia' | 'ano';
+  /** kind 'pivot': os períodos estão nas colunas de `series` (Jan, Fev, Mar…); ver colunasTempo.ts */
+  porColunas?: boolean;
   /** kind 'pivot': soma de y por x, uma série por valor de seriesBy; where filtra linhas; style define o desenho */
   seriesBy?: string;
   where?: Record<string, string[]>;

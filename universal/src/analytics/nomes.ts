@@ -1,6 +1,6 @@
 import type { ChartSpec, ColProfile, Table } from '../types.js';
 import { br } from './format.js';
-import type { Semantic } from './semantic.js';
+import { moedasDe, type Semantic } from './semantic.js';
 
 /** Siglas que ficam em maiúsculas. */
 const SIGLAS = new Set(['uf', 'cpf', 'cnpj', 'cep', 'rg', 'id', 'ibge', 'sus', 'ubs', 'nf', 'sku', 'ean', 'ddd', 'imc', 'iptu', 'icms', 'iss', 'pib', 'idh', 'ong', 'rh', 'ti', 'url', 'ip']);
@@ -10,7 +10,7 @@ const ACENTOS: Record<string, string> = Object.fromEntries(
   ('mês média número código município período usuário funcionário salário horário calendário início término preço serviço endereço máximo mínimo último próximo título crédito débito ' +
     'histórico público privado técnico médico clínica farmácia veículo matrícula família óbito óbitos saúde área município municípios códigos preços serviços números médias meses usuários funcionários salários ' +
     'comentário formulário orçamento líquido índice análise trânsito distância frequência ocorrência ocorrências referência transferência agência gerência urgência emergência ciência experiência ' +
-    'página português matemática história física química ciências inglês música laboratório território domicílio prontuário necessário secretário diário diária mensalidade três sábado terça ' +
+    'unitário unitária empréstimo empréstimos página português matemática história física química ciências inglês música laboratório território domicílio prontuário necessário secretário diário diária mensalidade três sábado terça ' +
     'responsável disponível nível combustível móvel imóvel imóveis cônjuge gênero espécie série séries países região regiões mão pão razão padrão órgão').split(' ').map((p) => [semAcento(p), p]),
 );
 /** terminam em “cao”/“sao” sem virar “ção”/“são” */
@@ -83,7 +83,7 @@ export const maiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 /** Escreve um número com a unidade: “R$ 1.234,50”, “12 kg”, “5%”. */
 export function comUnidade(n: number, unidade?: string, simples: (x: number) => string = br): string {
   if (!unidade) return simples(n);
-  if (/^(R\$|US\$|€|£)$/.test(unidade)) {
+  if (/^(R\$|US\$|\$|€|£)$/.test(unidade)) {
     const a = Math.abs(n);
     const casas = Number.isInteger(Math.round(a * 100) / 100) || a >= 100000 ? 0 : 2;
     return `${n < 0 ? '-' : ''}${unidade} ${new Intl.NumberFormat('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas }).format(a)}`;
@@ -108,7 +108,7 @@ export function unidadeDoGrafico(s: ChartSpec, de: Record<string, string>): stri
 }
 
 /** nome que só pode ser dinheiro; “valor” e “receita” também têm outros sentidos e dependem do resto da tabela */
-const DINHEIRO = /(^|[\s_.-])(pre[cç]os?|custos?|faturamento|sal[aá]rios?|despesas?|lucros?|mensalidades?|honor[aá]rios|frete|subtotal|valor[\s_.-](total|unit[aá]rio|pago|venda|da[\s_.-]venda|l[ií]quido|bruto|nominal)|vl[\s_.-]?(total|unit|pago))($|[\s_.-])/i;
+const DINHEIRO = /(^|[\s_.-])(pre[cç]os?|custos?|faturamento|sal[aá]rios?|despesas?|lucros?|mensalidades?|alugu[eé]is|aluguel|condom[ií]nio|iptu|rendas?|honor[aá]rios|frete|subtotal|valor[\s_.-](total|unit[aá]rio|pago|venda|(d[aeo][\s_.-])?(venda|contrato|fatura|multa|parcela|frete|compra|servi[cç]o|empenho)|empenhado|liquidado|or[cç]ado|mensal|l[ií]quido|bruto|nominal)|vl[\s_.-]?(total|unit|pago))($|[\s_.-])/i;
 /** o nome fala de dinheiro, mas o número é outra coisa (quantas, há quantos dias, que parte) */
 const NAO_E_VALOR = /(^|[\s_.-])(qtde?|quant\w*|n[uú]mero|n[ºo]|dias?|prazo|atrasad[ao]s?|pendentes?|percentual|perc|m[eê]s|ano|data|tipo|centro)($|[\s_.-])/i;
 const COMERCIO = /(vend|client|produt|pagament|pago|fornecedor|fatura|pedido|loja|compra|parcela|venciment|banco|despesa|lan[cç]amento)/i;
@@ -137,15 +137,10 @@ export function unidades(t: Table, prof: ColProfile[], sem: Semantic[], definida
       continue;
     }
     const s = sem.find((x) => x.name === p.name);
+    const simbolos = moedasDe(t, p.name);
+    if (simbolos.length > 1 && (p.type === 'number' || p.type === 'integer')) criterios.push(`“${p.name}” mistura moedas (${simbolos.join(', ')}): sem conversão, somar ou tirar média daria um número falso, por isso não há gráfico dela. Separe as moedas em colunas ou converta antes.`);
     if (s?.role !== 'measure') continue;
-    const simbolos = new Set<string>();
-    for (const r of t.rows) {
-      const v = r[p.name];
-      const m = typeof v === 'string' ? /^[\s(-]*(R\$|US\$|€|£)/.exec(v) : null;
-      if (m) simbolos.add(m[1]!);
-    }
-    if (simbolos.size > 1) criterios.push(`“${p.name}” mistura moedas (${[...simbolos].join(', ')}): os valores foram somados como estão no arquivo, sem conversão. Separe as moedas antes de comparar.`);
-    else if (simbolos.size === 1) de[p.name] = [...simbolos][0]!;
+    if (simbolos.length === 1) de[p.name] = simbolos[0]!;
     else if (p.percent) de[p.name] = '%';
     else if (s.unit !== 'percent' && s.unit !== 'count' && dinheiroPeloNome(p, prof)) {
       de[p.name] = 'R$';

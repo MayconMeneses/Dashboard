@@ -138,7 +138,7 @@ function lerSeries(d: SeriesData, s0: ChartSpec): string[] {
 
 /** Motivo da escolha do desenho, para os tipos que não passam pelas regras de compatibilidade. */
 export const POR_QUE: Record<string, string> = {
-  line: 'O eixo é o tempo: a linha liga os meses em ordem e deixa ver subidas e quedas.',
+  line: 'O eixo é o tempo: a linha liga os períodos em ordem e deixa ver subidas e quedas.',
   hbar: 'São grupos sem ordem natural: barras deitadas, do maior para o menor, mostram a posição de cada um e deixam o nome legível.',
   bar: 'Cada item tem um valor próprio e a ordem do arquivo importa: colunas permitem comparar as alturas.',
   multi: 'São várias medidas dos mesmos itens: colunas lado a lado mostram as diferenças dentro de cada item.',

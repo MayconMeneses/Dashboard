@@ -69,6 +69,8 @@ function toTableSimple(name: string, matrix: unknown[][]): Table {
     headerCells = sub;
     dataRows = rows2.slice(2);
   }
+  const totais = linhasDeTotal(dataRows);
+  if (totais.size) dataRows = dataRows.filter((_, i) => !totais.has(i));
   const columns = uniqueNames(headerCells, renamed);
   const truncated = Math.max(0, dataRows.length - MAX_ROWS);
   const rows: Row[] = dataRows.slice(0, MAX_ROWS).map((r) => {
@@ -78,10 +80,40 @@ function toTableSimple(name: string, matrix: unknown[][]): Table {
   });
   const notes: string[] = [];
   if (truncated) notes.push(`O arquivo tem ${new Intl.NumberFormat('pt-BR').format(dataRows.length)} linhas de dados; só as primeiras ${new Intl.NumberFormat('pt-BR').format(MAX_ROWS)} foram lidas. As ${new Intl.NumberFormat('pt-BR').format(truncated)} restantes ficaram de fora dos números e gráficos.`);
+  if (totais.size) notes.push(`${totais.size} linha(s) de total ou subtotal do arquivo ficaram fora dos dados: somá-las com as outras contaria tudo em dobro.`);
   if (blank) notes.push(`${blank} linha(s) em branco foram ignoradas.`);
   if (title && start > 0) notes.push(`${start} linha(s) de título acima do cabeçalho foram usadas como título do painel e não entram nos dados.`);
   if (renamed.length) notes.push(`Colunas com nome repetido ou vazio foram renomeadas: ${renamed.join('; ')}.`);
-  return { name, columns, rows, ...(title ? { title } : {}), ...(notes.length ? { notes } : {}), stats: { dropped: blank + (title ? start : 0), truncated } };
+  return { name, columns, rows, ...(title ? { title } : {}), ...(notes.length ? { notes } : {}), stats: { dropped: blank + totais.size + (title ? start : 0), truncated } };
+}
+
+/**
+ * Linhas “Total”, “Subtotal”, “Total geral”: só saem quando a conta confirma, isto é, quando algum número delas é a soma das linhas de cima
+ * (desde o subtotal anterior ou desde o começo). Um item que só se chama “Total” continua nos dados.
+ */
+export function linhasDeTotal(rows: unknown[][]): Set<number> {
+  const fora = new Set<number>();
+  const rotulo = (r: unknown[]) => r.find((c) => c != null && String(c).trim() !== '');
+  const candidatas = rows.map((r) => /^(sub\s?-?totais|sub\s?-?total|total|totais|soma)(\s+(geral|do|da|de|dos|das)\b.*)?\s*:?$/i.test(String(rotulo(r) ?? '').trim()));
+  if (!candidatas.some(Boolean)) return fora;
+  const num = (c: unknown) => (c == null || String(c).trim() === '' ? null : toNumber(c as Cell));
+  let inicio = 0;
+  rows.forEach((r, i) => {
+    if (!candidatas[i]) return;
+    const bate = (de: number) => {
+      const acima = rows.slice(de, i).filter((_, k) => !candidatas[de + k]);
+      if (acima.length < 2) return false;
+      return r.some((c, col) => {
+        const v = num(c);
+        if (!v) return false;
+        const s = acima.reduce((a, x) => a + (num(x[col]) ?? 0), 0);
+        return Math.abs(s - v) <= Math.max(0.011 * acima.length, Math.abs(v) * 1e-6);
+      });
+    };
+    if (bate(inicio) || bate(0)) fora.add(i);
+    inicio = i + 1;
+  });
+  return fora;
 }
 
 const looksNumeric = (c: unknown) => c != null && String(c).trim() !== '' && toNumber(c as Cell) != null;

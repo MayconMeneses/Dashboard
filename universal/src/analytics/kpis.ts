@@ -5,6 +5,7 @@ import { comUnidade } from './nomes.js';
 import { findRelations } from './quality.js';
 import { semanticProfile } from './semantic.js';
 import { tidyKpis } from './tidy.js';
+import { colunasDeTempo, indicadorDeColunasTempo } from './colunasTempo.js';
 
 /** `un`: unidade de cada coluna, quando se sabe (ver `unidades`). */
 export function kpis(t: Table, prof: ColProfile[], un: Record<string, string> = {}): Kpi[] {
@@ -15,15 +16,20 @@ export function kpis(t: Table, prof: ColProfile[], un: Record<string, string> = 
   const out: Kpi[] = [{ label: 'Registros', value: fmtNum(t.rows.length) }, { label: 'Colunas', value: String(t.columns.length) }];
   // só medida de verdade: código (CEP, CPF…) não tem total, e percentual/taxa pede média, não soma
   const sem = semanticProfile(t, prof);
-  const m = prof.find((p) => (p.type === 'number' || p.type === 'integer') && sem.find((s) => s.name === p.name)?.role === 'measure');
+  const tempo = colunasDeTempo(prof, sem);
+  if (tempo.length && sem.find((s) => s.name === tempo[0])!.additive) {
+    out.push(indicadorDeColunasTempo(t, tempo, f));
+  }
+  const resto = tempo.length ? prof.filter((p) => !tempo.includes(p.name)) : prof;
+  const m = resto.find((p) => (p.type === 'number' || p.type === 'integer') && sem.find((s) => s.name === p.name)?.role === 'measure');
   const additive = m ? sem.find((s) => s.name === m.name)!.additive : true;
   if (m?.sum != null && additive) out.push({ label: `Total de ${m.name}`, value: f(m.sum, m.name), hint: `média ${f(m.mean!, m.name)} · mediana ${f(m.median!, m.name)}` });
   else if (m?.mean != null) out.push({ label: `Média de ${m.name}`, value: f(m.mean, m.name), hint: `mediana ${f(m.median!, m.name)} · mínimo ${f(m.min!, m.name)} · máximo ${f(m.max!, m.name)}` });
   // dinheiro é o que mais se procura num resumo: entra mesmo quando não é a primeira medida do arquivo
-  const din = prof.find((p) => p.name !== m?.name && p.sum != null && sem.find((s) => s.name === p.name)?.unit === 'currency');
-  if (din && sem.find((s) => s.name === m?.name)?.unit !== 'currency') out.push({ label: `Total de ${din.name}`, value: f(din.sum!, din.name), hint: `média ${f(din.mean!, din.name)} · mediana ${f(din.median!, din.name)}` });
+  const din = resto.find((p) => p.name !== m?.name && p.sum != null && sem.find((s) => s.name === p.name)?.unit === 'currency' && sem.find((s) => s.name === p.name)?.additive);
+  if (din && !(additive && sem.find((s) => s.name === m?.name)?.unit === 'currency')) out.push({ label: `Total de ${din.name}`, value: f(din.sum!, din.name), hint: `média ${f(din.mean!, din.name)} · mediana ${f(din.median!, din.name)}` });
   // outras contagens e quantidades do arquivo também têm total: até três, para a faixa de indicadores continuar legível
-  const outras = prof.filter((p) => p.name !== m?.name && p.name !== din?.name && p.sum != null && p.unique > 1 && sem.find((s) => s.name === p.name)?.role === 'measure' && sem.find((s) => s.name === p.name)?.additive);
+  const outras = resto.filter((p) => p.name !== m?.name && p.name !== din?.name && p.sum != null && p.unique > 1 && sem.find((s) => s.name === p.name)?.role === 'measure' && sem.find((s) => s.name === p.name)?.additive);
   for (const p of outras.slice(0, 3)) out.push({ label: `Total de ${p.name}`, value: f(p.sum!, p.name), hint: `média ${f(p.mean!, p.name)} · mediana ${f(p.median!, p.name)}` });
   // taxa (%) que sai de duas colunas: o indicador geral é soma ÷ soma, ao lado da média simples das linhas
   for (const r of findRelations(t, prof).filter((x) => x.bad.length === 0).slice(0, 2)) {
