@@ -119,6 +119,11 @@ describe('nada importante fica de fora', () => {
     expect(f.get('cidade')!.motivo).toMatch(/mesmo valor/);
     expect(f.get('protocolo')!.motivo).toMatch(/Identifica/);
   });
+  it('empate parcial cita todos os empatados, não só o primeiro', () => {
+    const t = { name: 't', columns: ['c'], rows: ['App', 'App', 'Ofício', 'Ofício', 'Balcão'].map((c) => ({ c })) } as unknown as Table;
+    const s = { id: 'x', kind: 'hbar', title: 'c', x: 'c', agg: 'count' } as unknown as ChartSpec;
+    expect(insightFor(s, chartData(t, s))).toMatch(/^Maior: App e Ofício, empatados \(2 cada, 40% do total 5 cada\); menor: Balcão \(1\)\./);
+  });
   it('nível normal também amplia, sem passar de 21 gráficos', async () => {
     const { t, prof, specs } = await sugerir('largo');
     expect(specs.length).toBeLessThanOrEqual(21);
