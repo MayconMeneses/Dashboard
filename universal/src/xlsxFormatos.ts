@@ -27,10 +27,14 @@ function posicao(ref: string): [number, number] | null {
   return m ? [Number(m[2]) - 1, [...m[1]!].reduce((a, l) => a * 26 + l.charCodeAt(0) - 64, 0) - 1] : null;
 }
 
+// criados uma vez: um formatador por célula deixava planilha grande dez vezes mais lenta
+const PORCENTO = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 6 });
+const DINHEIRO = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 6 });
+
 /** Como a planilha mostra: 0,6 em célula de porcentagem é “60%”; 1234,5 em célula de moeda é “R$ 1.234,50”. */
 export function comoAparece(v: number, f: Formato): string {
   const n = f === '%' ? v * 100 : Math.abs(v);
-  const s = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: f === '%' ? 0 : 2, maximumFractionDigits: 6 }).format(n);
+  const s = (f === '%' ? PORCENTO : DINHEIRO).format(n);
   return f === '%' ? `${s}%` : `${v < 0 ? '-' : ''}${f} ${s}`;
 }
 
