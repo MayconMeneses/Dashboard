@@ -9,7 +9,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint src",
     "test": "vitest run",
-    "build:static": "tsc --noEmit && vite build --mode static"
+    "build:static": "tsc --noEmit && vite build --mode static && node ../scripts/confere-html.mjs dist-static/index.html"
   },
   "dependencies": {
     "chart.js": "^4.5.1",
@@ -31,7 +31,7 @@
     "jsdom": "^29.1.1",
     "typescript": "^7.0.2",
     "typescript-eslint": "^8.71.1",
-    "vite": "^8.3.3",
+    "vite": "~8.3.8",
     "vite-plugin-singlefile": "^2.3.3",
     "vitest": "^5.0.3"
   }

@@ -94,6 +94,11 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   const todos = semRepeticao([...final, ...novos], eq);
   const escolhidos = labelCol ? todos.sort((a, b) => b.score - a.score).slice(0, limit) : escolherVariados(todos, limit, prof);
   const cobertos = completar(escolhidos, todos, t, prof, sem, eq, level === 1 ? 0 : level === 2 ? 12 : 30, labelCol?.name);
+  // o que a sugestão básica já mostrava continua no painel se houver espaço, mesmo que as perguntas novas ocupem as primeiras vagas
+  if (level > 1 && !labelCol) {
+    const basicos = semRepeticao(final, eq).sort((a, b) => b.score - a.score).slice(0, limit).filter((s) => todos.includes(s) && !cobertos.includes(s));
+    cobertos.push(...basicos.slice(0, Math.max(0, limit + 12 - cobertos.length)));
+  }
   return (labelCol ? cobertos : variarFormas(emOrdem(cobertos, prof), prof)).map((c) => ({ ...c, reasons: explainColumns([c.x, c.y, c.seriesBy, ...(c.series ?? [])], sem) }));
 }
 

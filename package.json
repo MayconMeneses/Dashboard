@@ -25,5 +25,8 @@
   },
   "engines": {
     "node": ">=22.13"
+  },
+  "overrides": {
+    "vite": "~8.3.8"
   }
 }
