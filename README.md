@@ -21,7 +21,7 @@
 
 **Arraste uma planilha ou um arquivo e receba um painel pronto:** indicadores, gráficos explicados, mapa (quando há coordenadas) e alertas de qualidade dos dados. Tudo roda no próprio computador, e os dados do arquivo não são enviados a nenhum servidor.
 
-Formatos: CSV, Excel, Word (.docx), PDF com tabelas, JSON, GeoJSON, KML e KMZ. Tem instalador para Windows com atualização automática. A documentação completa está em [`universal/`](universal/).
+Formatos: CSV, Excel, Word (.docx), PDF com tabelas, Parquet, JSON, GeoJSON, KML e KMZ. Tem instalador para Windows com atualização automática. A documentação completa está em [`universal/`](universal/).
 
 Este repositório também guarda o **Painel de triatomíneos – Croatá/CE**, projeto inicial de testes: lê KML/KMZ de campanhas de captura de barbeiros (doença de Chagas) e mostra resultados por localidade, mapas, filtros e relatório em PDF.
 
@@ -31,6 +31,44 @@ Este repositório também guarda o **Painel de triatomíneos – Croatá/CE**, p
 | 🪲 | **Painel de triatomíneos – Croatá/CE** | Projeto inicial de testes: lê KML/KMZ de campanhas de captura e mostra resultados por localidade, mapas, filtros e relatório em PDF. |
 
 > Todos os prints abaixo usam **dados fictícios**. O repositório não contém dados reais de campanha.
+
+## Como usar
+
+1. Baixe o projeto (botão **Code → Download ZIP**) ou use `git clone`.
+2. Instale o [Node.js](https://nodejs.org) 22.13 ou mais novo.
+3. No terminal, dentro da pasta do projeto:
+
+```bash
+cd universal
+npm install --no-workspaces
+npm run dev      # abra o endereço que aparecer no terminal
+```
+
+4. Arraste um arquivo para a tela, confira a prévia e gere o painel.
+
+Quem usa Windows e não quer usar o terminal pode pegar um [instalador](universal/instaladores/LEIA-ME.md).
+
+## Como contribuir
+
+Correções, ideias e melhorias são bem-vindas. Veja o [CONTRIBUTING.md](CONTRIBUTING.md) e as [tarefas abertas](../../issues).
+
+## English
+
+Dashboard Universal turns a data file into a ready dashboard: indicators, charts with explanations, a map (when there are coordinates) and data quality warnings. It reads CSV, Excel, Word, PDF tables, Parquet, JSON, GeoJSON, KML and KMZ. Your file is processed on your own computer. The interface and most of the documentation are in Portuguese.
+
+**Quick start** (Node.js 22.13 or newer):
+
+```bash
+cd universal
+npm install --no-workspaces
+npm run dev
+```
+
+To contribute, see [CONTRIBUTING.md](CONTRIBUTING.md). Issues and pull requests in English are welcome.
+
+## Licença | License
+
+[MIT](LICENSE). Materiais de terceiros mantêm as próprias licenças. Third-party materials keep their own licenses.
 
 ## Prints
 
@@ -54,7 +92,7 @@ Este repositório também guarda o **Painel de triatomíneos – Croatá/CE**, p
 - **Dashboard Universal:** detecção de tipos de coluna, escolha automática de gráficos, comparativos, alertas de qualidade, filtro por clique, leitura de planilhas de formulário com vários quadros e correção manual de tipos. O título de cada gráfico diz a conclusão, e o relatório sai com capa e resumo.
 - **Leitura de documentos por regras (sem IA generativa):** moeda e porcentagem das células do Excel, meses e anos em colunas, linhas de total, tabelas de PDF que passam de uma página para outra. Uma bateria de documentos fictícios com gabarito (`universal/test/bateria`) protege essas regras contra regressão; ela não garante acerto em qualquer documento.
 - **Distribuição:** programa Electron e instalador leve (NSIS) para Windows, com atualização automática do painel conferida por SHA-256.
-- **Qualidade:** mais de 140 testes automatizados (Vitest), ESLint, TypeScript em modo estrito e integração contínua (GitHub Actions) em Ubuntu e Windows.
+- **Qualidade:** mais de 700 testes automatizados (Vitest), ESLint, TypeScript em modo estrito e integração contínua (GitHub Actions) em Ubuntu e Windows.
 
 ## Tecnologias
 

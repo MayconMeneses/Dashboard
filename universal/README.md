@@ -50,7 +50,7 @@ npm run dev      # desenvolvimento
 npm run build    # gera dist/index.html (arquivo único)
 npm test
 ```
-Próximos passos previstos: leitura de Parquet (depende de decidir uma dependência nova), exportar imagem do mapa e temas por assunto.
+Próximos passos previstos: exportar imagem do mapa e temas por assunto.
 
 ## Instaladores (Windows)
 Prontos em [`instaladores/`](instaladores/LEIA-ME.md): versão leve (0,2 MB) e versão completa em 2 partes (junte com `JUNTAR.bat`), que se **atualiza sozinha** pelo GitHub. Para gerar de novo: `desktop/README.md`.
