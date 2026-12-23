@@ -1,5 +1,6 @@
 // Bateria de documentos variados: cada arquivo passa pelo caminho completo (leitura → papéis → gráficos → conclusões) e é comparado
-// com um gabarito calculado fora do painel (test/bateria/gera.py). O grupo “prova” não foi usado para ajustar regras.
+// com um gabarito calculado fora do painel (test/bateria/gera.py). Os três grupos já serviram para ajustar regras: hoje valem como proteção contra regressão, não como medida de acerto em documento inédito.
+// Primeira medição, antes de qualquer ajuste por causa deles: prova 47 de 56 conferências; inédito 49 de 57 (3 dos 8 documentos sem nenhum erro).
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';

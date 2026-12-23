@@ -30,6 +30,7 @@ import { cellText, TYPE_NAMES } from './app/format.js';
 import { escolherForma } from './analytics/forma.js';
 import { mesesParciais } from './analytics/conclusao.js';
 import { mesBr } from './analytics/insights.js';
+import { conferirLegado } from './app/legado.js';
 import { explicar, POR_QUE } from './analytics/explicacao.js';
 import { explicarCartao } from './app/explicaCartao.js';
 import { ligarMenuExportar } from './app/menuExportar.js';
@@ -551,12 +552,17 @@ function renderTable() {
 
 type SharedState = ProjectState;
 
-function load(ds0: Dataset, st: SharedState = {}) {
+function load(ds0: Dataset, st0: SharedState = {}) {
+  let st = st0;
   // as relações são receitas: refaz sobre as tabelas de origem (as da própria st, ou as que já estavam no conjunto)
   const src = stripJoined(ds0);
   const jr = applyJoins(src.ds, st.joins ?? src.joins);
   const ds = jr.ds;
   dataset = ds;
+  if (st.locale) Object.assign(locale, st.locale);
+  const alvo = ds.tables[st.tableIndex ?? 0] ?? ds.tables[0]!;
+  const leg = conferirLegado(st, alvo, st.porPosicao ? profileTable(alvo) : []);
+  st = leg.estado;
   clearPending();
   $('preview').hidden = true;
   removed = new Set(st.removed ?? []);
@@ -581,7 +587,7 @@ function load(ds0: Dataset, st: SharedState = {}) {
   Object.assign(styleChoice, st.styleChoice ?? {});
   Object.assign(rateChoice, st.rateChoice ?? {});
   if (st.level) ($('level') as HTMLSelectElement).value = st.level;
-  $('msg').textContent = jr.dropped.join(' ');
+  $('msg').textContent = [...jr.dropped, leg.aviso].filter(Boolean).join(' ');
   const sel = $('tableSel') as HTMLSelectElement;
   sel.replaceChildren(...ds.tables.map((t, i) => el('option', { value: String(i) }, `${t.title ?? t.name} (${t.rows.length})`)));
   sel.hidden = ds.tables.length < 2;

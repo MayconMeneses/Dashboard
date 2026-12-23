@@ -99,7 +99,7 @@ export const valorDe = (s: Pick<ChartSpec, 'unit' | 'agg' | 'kind'>, simples: (x
 export function unidadeDoGrafico(s: ChartSpec, de: Record<string, string>): string | undefined {
   if (s.kind === 'hist') return de[s.x ?? ''];
   if (s.agg === 'ratio') return '%';
-  if (s.kind === 'multi') {
+  if (s.kind === 'multi' || s.porColunas) {
     const u = new Set((s.series ?? []).map((c) => de[c]));
     return u.size === 1 ? [...u][0] : undefined;
   }

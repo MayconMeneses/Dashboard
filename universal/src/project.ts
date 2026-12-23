@@ -33,6 +33,8 @@ export interface ProjectState {
   search?: string;
   /** ordem dos gráficos escolhida pelo usuário (ids) */
   chartOrder?: string[];
+  /** projeto salvo antes da 0.10.0: os gráficos estão guardados por posição (ver app/legado.ts) */
+  porPosicao?: boolean;
 }
 
 /** Renomeia colunas (inclusive no mapeamento de tabelas organizadas e de coordenadas). */
@@ -206,6 +208,6 @@ export function parseProject(text: string): ProjectFile {
   if (!j.estado || typeof j.estado !== 'object') throw new Error('O projeto está sem as configurações (campo “estado”).');
   return { tipo: PROJECT_KIND, versao: 1, salvoEm: String(j.salvoEm ?? ''), painel: String(j.painel ?? ''), origem: { arquivo: String(j.origem?.arquivo ?? ''), ...(j.origem?.sha256 ? { sha256: String(j.origem.sha256) } : {}), ...(j.origem?.formato ? { formato: String(j.origem.formato) } : {}), ...(j.origem?.tabela ? { tabela: String(j.origem.tabela) } : {}) }, leitura: { ...(j.leitura?.encoding ? { encoding: String(j.leitura.encoding) } : {}), ...(j.leitura?.delimiter ? { delimiter: String(j.leitura.delimiter) } : {}) }, ...(() => {
     const r = migrateState(j.estado as ProjectState, String(j.painel ?? ''));
-    return { estado: r.estado, ...(r.migrado.length ? { migrado: r.migrado } : {}) };
+    return { estado: older(String(j.painel ?? ''), '0.10.0') ? { ...r.estado, porPosicao: true } : r.estado, ...(r.migrado.length ? { migrado: r.migrado } : {}) };
   })() };
 }

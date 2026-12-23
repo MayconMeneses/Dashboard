@@ -42,7 +42,7 @@ def lider(m):
     return max(m, key=m.get)
 
 
-# grupo: 'ajuste' = pode ser usado para corrigir regras; 'prova' = só se mede no fim, sem ajustar regra por causa dele
+# grupo: em que etapa o documento entrou. Os três já serviram para corrigir regras; ver a primeira medição em test/bateria.test.ts
 def contas_a_pagar():
     regs = []
     for i in range(140):
@@ -293,7 +293,7 @@ def biblioteca():
     grava('biblioteca', linhas, grupo='prova', linhas=64, ids=['isbn'], categorias=['genero'], soma=['emprestimos'], sem_soma=['ano_publicacao'], devem=[{'x': 'genero'}, {'x|y': 'emprestimos'}], indicadores={'Total de Emprestimos': e}, apelidos={'Total de Emprestimos': 'Total de Empréstimos'})
 
 
-# ------------------------------------------------------------------ inédito: gabarito escrito antes da primeira medição, depois de todos os ajustes
+# ------------------------------------------------------------------ inédito: gabarito escrito antes da primeira medição; depois dela as regras foram ajustadas
 def eleicao():
     linhas = [['candidato', 'partido', 'votos', 'percentual_validos', 'situacao']]
     v = [5200, 4100, 3300, 2100, 1500, 900, 600, 300]

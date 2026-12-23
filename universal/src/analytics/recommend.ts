@@ -54,14 +54,20 @@ export function suggestCharts(t: Table, prof: ColProfile[], level = 2): ChartSpe
   else if (labelCol) {
     // agrupa colunas de mesma ordem de grandeza para compará-las lado a lado
     const groups = new Map<string, ColProfile[]>();
+    const antes = new Map<number, string[]>();
     for (const m of nums.filter((x) => x.filled >= 2 && (x.max ?? 0) > 0)) {
       // casos ao lado de porcentagem ou de taxa não é comparação: só entram juntas colunas do mesmo tipo de número
       const k = `${Math.floor(Math.log10(m.max!))}|${semOf(m.name)?.additive}|${semOf(m.name)?.unit === 'percent' || m.percent}`;
       groups.set(k, [...(groups.get(k) ?? []), m]);
+      const ordem = Math.floor(Math.log10(m.max!));
+      antes.set(ordem, [...(antes.get(ordem) ?? []), m.name]);
     }
+    // a numeração dos gráficos segue a da 0.9.0, para o projeto salvo não esconder outro no lugar; grupo novo ganha identificador pelo conteúdo
+    const numerados = new Map([...antes.values()].filter((g) => g.length >= 2).slice(0, level === 1 ? 1 : 3).map((g) => [g.slice(0, 4).join('|'), id('multi')]));
     [...groups.values()].filter((g) => g.length >= 2).slice(0, level === 1 ? 1 : 3).forEach((g, i) => {
       const cols = g.slice(0, 4);
-      out.push({ id: id('multi'), kind: 'multi', x: labelCol.name, series: cols.map((c) => c.name), keepOrder: true, title: `Comparativo: ${cols.map((c) => c.name).join(' × ')}`, description: `Colunas de ordem de grandeza parecida, lado a lado por “${labelCol.name}”. Linha sem valor fica sem barra (não é zero).`, score: 92 - i });
+      const nomes = cols.map((c) => c.name).join('|');
+      out.push({ id: numerados.get(nomes) ?? `multi:${nomes}`, kind: 'multi', x: labelCol.name, series: cols.map((c) => c.name), keepOrder: true, title: `Comparativo: ${cols.map((c) => c.name).join(' × ')}`, description: `Colunas de ordem de grandeza parecida, lado a lado por “${labelCol.name}”. Linha sem valor fica sem barra (não é zero).`, score: 92 - i });
     });
   }
   if (t.rows.length >= 12) nums.slice(0, level === 1 ? 1 : level === 2 ? 3 : 5).forEach((m, i) => {

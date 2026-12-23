@@ -19,7 +19,9 @@ export interface Semantic {
   period?: boolean;
 }
 
-const CODE_NAME = /(^|[\s_.-])(cep|cpf|cnpj|rg|telefone|fone|celular|matr[ií]cula|ibge|c[oó]digo|cod|id|sku|ean|gtin|isbn|issn|renavam|chassi|pis|cns|siape|nis|tombo|patrim[oô]nio|pedido|protocolo|processo|inscri[cç][aã]o|nf|nfe|posi[cç][aã]o|ranking|rank|coloca[cç][aã]o)($|[\s_.-])/i;
+const CODE_NAME = /(^|[\s_.-])(cep|cpf|cnpj|rg|telefone|fone|celular|matr[ií]cula|ibge|c[oó]digo|cod|id|sku|ean|gtin|pedido|protocolo|processo|inscri[cç][aã]o|nf|nfe)($|[\s_.-])/i;
+/** códigos e colocações reconhecidos a partir da 0.10.0: só valem para número inteiro sem moeda */
+const CODE_NAME_NOVO = /(^|[\s_.-])(isbn|issn|renavam|chassi|pis|cns|siape|nis|tombo|posi[cç][aã]o|ranking|rank|coloca[cç][aã]o)($|[\s_.-])/i;
 /** nome que indica coordenada (lat_origem, longitude_destino…): vale quando os valores cabem em graus */
 const COORD_NAME = /(^|[\s_.-])(lat|latitude|lon|lng|long|longitude)($|[\s_.-])/i;
 
@@ -42,16 +44,19 @@ function codigoComprido(t: Table, p: ColProfile): boolean {
   const textos = t.rows.map((r) => r[p.name]).filter((v) => v != null && v !== '').map(String);
   return textos.every((v) => /^\d+$/.test(v.trim())) && String(p.min).length === String(p.max).length && String(p.min).length >= 11;
 }
+/** Colunas que só passaram a ser lidas como código (ou deixadas fora da soma, por misturar moedas) a partir da 0.10.0. */
+export const codigoNovo = (t: Table, p: ColProfile): boolean =>
+  (CODE_NAME_NOVO.test(p.name) && p.type === 'integer' && (p.min ?? 0) >= 0 && !moedasDe(t, p.name).length) || codigoComprido(t, p) || moedasDe(t, p.name).length > 1;
 const PERCENT_NAME = /(%|percentual|porcentagem|propor[cç][aã]o|taxa|[ií]ndice|cobertura|raz[aã]o)/i;
 const CURRENCY_NAME = /(valor|pre[cç]o|custo|receita|faturamento|sal[aá]rio|despesa|r\$)/i;
 const COUNT_NAME = /(qtd|quant|total|n[úu]mero de|casos|[óo]bitos|nascidos|habitantes|popula[cç][aã]o)/i;
 
 /** grandezas que não se acumulam: somar idades, notas ou temperaturas não responde a nada */
-const NAO_SOMA = /(^|[\s_.-])(idade|notas?(?![\s_.-]*fisca)|m[eé]di[ao]s?|temperatura|altura|imc|umidade|press[aã]o|velocidade|pontua[cç][aã]o|score|satisfa[cç][aã]o|tempo|espera|dura[cç][aã]o|incid[eê]ncia|preval[eê]ncia|letalidade|coeficiente|produtividade|densidade|rendimento|idh|glicemia|glicose|colesterol|hemoglobina|creatinina|satura[cç][aã]o)($|[\s_.-])/i;
+const NAO_SOMA = /(^|[\s_.-])(idade|notas?(?![\s_.-]*fisca)|m[eé]dias?|(ticket|valor|custo|pre[cç]o|prazo|sal[aá]rio|gasto|consumo|peso)[\s_.-]m[eé]dio|temperatura|altura|imc|umidade|press[aã]o|velocidade|pontua[cç][aã]o|score|satisfa[cç][aã]o|tempo|espera|dura[cç][aã]o|incid[eê]ncia|preval[eê]ncia|letalidade|coeficiente|produtividade|densidade|rendimento|idh|glicemia|glicose|colesterol|hemoglobina|creatinina|satura[cç][aã]o)($|[\s_.-])/i;
 /** razão entre duas grandezas (por 100 mil, kg/ha, km/h): também só tem média */
 const RAZAO = /(100[\s_.]?(mil|000|k)|1\.?000[\s_]hab|(^|[\s_.(-])(kg|t|ton|sc|km|m|l|g|mg|mcg|ui|r\$)([/_]| por )(ha|m2|m²|hab|km|dl|ml|l|h|litro|hora|habitante|hectare)($|[\s_.)-]))/i;
 /** preço de uma unidade: somar os preços de itens diferentes não dá valor nenhum */
-const UNITARIO = /^(?!.*(^|[\s_.-])tota(l|is)($|[\s_.-])).*(^|[\s_.-])(pre[cç]os?|unit[aá]ri[oa]s?|tarifas?|cota[cç][aã]o)($|[\s_.-])/i;
+const UNITARIO = /^(?!.*(^|[\s_.-])tota(l|is)($|[\s_.-])).*(^|[\s_.-])(pre[cç]os?|unit[aá]ri[oa]s?|cota[cç][aã]o)($|[\s_.-])/i;
 /** moedas diferentes na mesma coluna: nem soma nem média fazem sentido */
 export function moedasDe(t: Table, name: string): string[] {
   const s = new Set<string>();
@@ -99,13 +104,13 @@ export function semanticOf(p: ColProfile, t: Table, forced: Record<string, ColTy
       say(`O nome “${p.name}” e os valores (em graus) indicam uma coordenada: não se soma nem se faz média.`);
     } else if (CODE_NAME.test(p.name) && (p.min ?? 0) >= 0) {
       out.role = 'identifier';
-      say(`O nome “${p.name}” indica um código ou uma colocação: somar ou tirar média não tem significado.`);
+      say(`O nome “${p.name}” indica um código: somar ou tirar média de códigos não tem significado.`);
     } else if (temZerosAEsquerda(t, p.name)) {
       out.role = 'identifier';
       say('Os valores têm zeros à esquerda (como “0001”): é um código, não uma quantidade.');
-    } else if (codigoComprido(t, p)) {
+    } else if (codigoNovo(t, p) && moedasDe(t, p.name).length < 2) {
       out.role = 'identifier';
-      say('Números compridos, todos com a mesma quantidade de algarismos e quase sem repetição: é um código, não uma quantidade.');
+      say(CODE_NAME_NOVO.test(p.name) ? `O nome “${p.name}” indica um código ou uma colocação: somar ou tirar média não tem significado.` : 'Números compridos, todos com a mesma quantidade de algarismos e quase sem repetição: é um código, não uma quantidade.');
     } else if (moedasDe(t, p.name).length > 1) {
       say('Mistura moedas diferentes: somar ou tirar média sem converter daria um número falso.');
     } else {
