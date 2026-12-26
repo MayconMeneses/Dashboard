@@ -1,0 +1,194 @@
+<!doctype html>
+<!-- MM Code Atlas, por MM System Creator · https://github.com/MayconMeneses/mm-code-atlas -->
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Arquitetura: Dashboard Universal</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%2220%2013%201040%201040%22%20role%3D%22img%22%20aria-label%3D%22MM%20Code%20Atlas%22%3E%3Cmask%20id%3D%22corte%22%20maskUnits%3D%22userSpaceOnUse%22%20x%3D%220%22%20y%3D%220%22%20width%3D%221080%22%20height%3D%221066%22%3E%3Cpath%20fill%3D%22%23fff%22%20d%3D%22M0%200h1080v1066H0z%22%2F%3E%3Cpath%20d%3D%22M268%20684C385%20692%20462%20612%20540%20533S690%20383%20802%20383%22%20fill%3D%22none%22%20stroke%3D%22%23000%22%20stroke-width%3D%2246%22%2F%3E%3Ccircle%20cx%3D%22268%22%20cy%3D%22684%22%20r%3D%2242%22%2F%3E%3Ccircle%20cx%3D%22802%22%20cy%3D%22383%22%20r%3D%2242%22%2F%3E%3C%2Fmask%3E%3Cg%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%3E%3Cg%20stroke-width%3D%2218%22%3E%3Cpath%20stroke%3D%22%2378B8F0%22%20d%3D%22M688.5%20174.5L712.2%20117.3M814.4%20258.6L858.2%20214.8M862.6%20317.4L914.2%20283M920.5%20457.3L981.4%20445.2M903%20533L1026%20533M898.5%20681.5L955.7%20705.2M814.4%20807.4L858.2%20851.2M688.5%20891.5L712.2%20948.7M391.5%20891.5L367.8%20948.7M265.6%20807.4L221.8%20851.2M181.5%20681.5L124.3%20705.2M177%20533L54%20533M159.5%20457.3L98.6%20445.2M217.4%20317.4L165.8%20283M265.6%20258.6L221.8%20214.8M391.5%20174.5L367.8%20117.3%22%2F%3E%3Cpath%20stroke%3D%22%236FE3B4%22%20d%3D%22M540%20170L540%2047M615.7%20152.5L627.8%2091.6M755.6%20210.4L790%20158.8M898.5%20384.5L955.7%20360.8M920.5%20608.7L981.4%20620.8M862.6%20748.6L914.2%20783M755.6%20855.6L790%20907.2M615.7%20913.5L627.8%20974.4M540%20896L540%201019M464.3%20913.5L452.2%20974.4M324.4%20855.6L290%20907.2M217.4%20748.6L165.8%20783M159.5%20608.7L98.6%20620.8M181.5%20384.5L124.3%20360.8M324.4%20210.4L290%20158.8M464.3%20152.5L452.2%2091.6%22%2F%3E%3C%2Fg%3E%3Cg%20stroke-width%3D%2211%22%20stroke-linejoin%3D%22round%22%20mask%3D%22url(%23corte)%22%3E%3Cpath%20stroke%3D%22%2378B8F0%22%20d%3D%22M241.1%20440A313%20313%200%200%201%20540%20220A313%20313%200%200%201%20829.9%20415M834.1%20640A313%20313%200%200%201%20540%20846A313%20313%200%200%201%20251.8%20655M540%20220A376%20376%200%200%200%20540%20846M540%20220A376%20376%200%200%201%20540%20846%22%2F%3E%3Cpath%20stroke%3D%22%236FE3B4%22%20d%3D%22M241.1%20440A313%20313%200%200%200%20251.8%20655M829.9%20415A313%20313%200%200%201%20834.1%20640M227%20533C238%20472%20285%20434%20345%20434C425%20434%20480%20486%20540%20542S665%20660%20735%20660C795%20660%20844%20612%20853%20533M853%20533C842%20472%20795%20433%20735%20433C695%20433%20665%20445%20635%20468M227%20533C230%20575%20246%20606%20272%20632%22%2F%3E%3C%2Fg%3E%3Cpath%20stroke%3D%22%23F2AB4B%22%20stroke-width%3D%2228%22%20d%3D%22M268%20684C385%20692%20462%20612%20540%20533S690%20383%20802%20383%22%2F%3E%3C%2Fg%3E%3Cpath%20fill%3D%22%23F2AB4B%22%20d%3D%22M236%20684a32%2032%200%201%200%2064%200a32%2032%200%201%200-64%200M770%20383a32%2032%200%201%200%2064%200a32%2032%200%201%200-64%200%22%2F%3E%3C%2Fsvg%3E">
+<style>
+:root{color-scheme:dark;--fundo:#03080d;--texto:#dcebe9;--fraco:#8fa6a8;--linha:#1c2f35;--verde:#6fe3b4}
+*{box-sizing:border-box}
+body{margin:0;height:100dvh;overflow:hidden;background:radial-gradient(circle at 42% 48%,#0a1f22,var(--fundo) 62%);color:var(--texto);font:15px/1.45 system-ui,"Segoe UI",sans-serif}
+canvas{position:fixed;inset:0;width:100%;height:100%;cursor:grab;touch-action:none}
+canvas:active{cursor:grabbing}
+header{position:fixed;left:24px;top:18px;max-width:215px;pointer-events:none}
+h1{font-size:20px;margin:0;font-weight:650}
+header p{margin:2px 0 0;color:var(--fraco);font-size:13px}
+aside{position:fixed;right:24px;top:18px;bottom:18px;width:310px;display:flex;flex-direction:column;gap:12px;pointer-events:none}
+aside>*{pointer-events:auto}
+.linha{display:flex;gap:8px;flex-wrap:wrap}
+button,select{font:inherit;color:var(--texto);background:#0b181d;border:1px solid var(--linha);border-radius:8px;min-height:44px;padding:0 13px;cursor:pointer}
+button:hover,select:hover{border-color:#3d5c63}
+button[aria-pressed=true]{border-color:var(--verde);color:var(--verde)}
+:focus-visible{outline:2px solid var(--verde);outline-offset:2px}
+select{flex:1;min-width:0}
+#ficha{background:#07131af2;border:1px solid var(--linha);border-radius:10px;padding:14px 16px;overflow:auto;flex:0 0 auto;max-height:46dvh}
+#ficha h2{margin:2px 0 6px;font-size:18px}
+#ficha p{margin:0 0 8px}
+#ficha code{font:12px/1.4 ui-monospace,Consolas,monospace;color:var(--fraco);overflow-wrap:anywhere}
+.quem{font-size:13px;font-weight:600}
+[hidden]{display:none!important}
+#passos{list-style:none;scrollbar-width:thin;scrollbar-color:#2a4349 transparent;margin:0;padding:0;overflow:auto;min-height:0;flex:0 1 auto;border-left:1px solid var(--linha)}
+#passos button{width:100%;text-align:left;border:0;background:none;border-radius:0;min-height:34px;padding:0 12px;color:var(--fraco);border-left:2px solid transparent}
+#passos button[aria-current=step]{color:var(--texto);border-left-color:var(--tom,var(--verde))}
+footer{position:fixed;left:24px;bottom:16px;color:var(--fraco);font-size:12.5px;max-width:215px;pointer-events:none}
+.cor{display:inline-block;width:14px;height:4px;border-radius:2px;margin:0 5px 3px 0;vertical-align:middle}
+footer span{display:block}
+footer .nota{margin-top:6px}
+footer a{display:flex;align-items:center;gap:9px;margin-top:10px;color:var(--texto);pointer-events:auto}
+@media(max-width:820px){
+ header{left:16px;top:12px;max-width:none}h1{font-size:18px}
+ aside{left:12px;right:12px;top:auto;bottom:12px;width:auto;gap:8px}
+ #passos,#legenda{display:none}footer{left:16px;top:58px;bottom:auto}footer a{margin:0;font-size:12px}footer img{width:26px;height:26px}#ficha{height:158px;padding:10px 14px}.linha button{flex:1 1 auto;padding:0 9px}#idioma{flex:0 0 auto;min-width:48px}
+}
+</style>
+</head>
+<body>
+<canvas id="c" role="img"></canvas>
+<header><h1 id="titulo"></h1><p id="resumo"></p></header>
+<aside>
+ <div class="linha"><button id="tocar"></button><button id="antes">‹</button><button id="depois">›</button><button id="esfera" aria-pressed="false"></button></div>
+ <div class="linha"><select id="modulo"></select><button id="idioma"></button></div>
+ <section id="ficha" aria-live="polite"></section>
+ <ol id="passos"></ol>
+</aside>
+<footer><div id="legenda"></div><a id="assinatura" href="https://github.com/MayconMeneses/mm-code-atlas" target="_blank" rel="noopener" hidden><img alt="" width="34" height="34"><span></span></a></footer>
+<script>
+const D={"titulo":{"pt-BR":"Arquitetura: Dashboard Universal","en":"Architecture: Dashboard Universal"},"idioma":"pt-BR","assinatura":true,"textos":{"pt-BR":{"sigla":"English","trocar":"English: ver esta página em inglês","titulo":"Atlas do projeto","outros":"Outros","raiz":"Raiz do projeto","resumo":"{arquivos} arquivos e {ligacoes} ligações lidas do código","pausar":"Pausar caminho","tocar":"Tocar caminho","pausarVolta":"Pausar passeio","tocarVolta":"Passear pelos módulos","antes":"Anterior","depois":"Próximo","esfera":"Esfera 3D","escolher":"Ver um módulo…","voltar":"Visão geral","tamanho":"Arquivos: {arquivos}. Linhas: {linhas}.","usa":"Usa: {lista}.","usado":"É usado por: {lista}.","nenhum":"nenhum outro módulo","legenda":"Cada traço é um arquivo; quanto mais alto, mais linhas. As curvas finas mostram quem usa quem. Arraste para girar.","semLigacoes":"Sem ligações nesta versão: {lista}.","descricao":"Atlas dos arquivos do projeto e das ligações entre eles. O painel ao lado traz as mesmas informações em texto.","assinatura":"Feito com MM Code Atlas, por MM System Creator"},"en":{"sigla":"Português","trocar":"Português: view this page in Portuguese","titulo":"Project atlas","outros":"Others","raiz":"Project root","resumo":"{arquivos} files and {ligacoes} links read from the code","pausar":"Pause path","tocar":"Play path","pausarVolta":"Pause tour","tocarVolta":"Tour the modules","antes":"Previous","depois":"Next","esfera":"3D sphere","escolher":"Pick a module…","voltar":"Overview","tamanho":"Files: {arquivos}. Lines: {linhas}.","usa":"Uses: {lista}.","usado":"Used by: {lista}.","nenhum":"no other module","legenda":"Each bar is a file; taller means more lines. Thin curves show who uses whom. Drag to rotate.","semLigacoes":"No links in this version for: {lista}.","descricao":"Atlas of the project files and the links between them. The side panel has the same information as text.","assinatura":"Made with MM Code Atlas by MM System Creator"}},"grupos":{"telas":{"nome":{"pt-BR":"Telas","en":"Screens"},"cor":"#78b8f0"},"regras":{"nome":{"pt-BR":"Regras de negócio","en":"Business rules"},"cor":"#a48ee8"},"servidor":{"nome":{"pt-BR":"Servidor","en":"Server"},"cor":"#6fe3b4"},"testes":{"nome":{"pt-BR":"Testes","en":"Tests"},"cor":"#e58aa5"},"apoio":{"nome":{"pt-BR":"Ferramentas","en":"Tools"},"cor":"#9fb0c4"},"/":{"nome":{"pt-BR":"Raiz do projeto","en":"Project root"},"cor":"#d6d27a"}},"quem":{},"mods":[{"n":{"pt-BR":"Aplicativo","en":"App"},"g":"telas"},{"n":{"pt-BR":"Gráficos e desenho","en":"Charts and design"},"g":"telas"},{"n":{"pt-BR":"Mapas","en":"Maps"},"g":"telas"},{"n":{"pt-BR":"Painel web","en":"Web panel"},"g":"telas"},{"n":{"pt-BR":"Análises","en":"Analytics"},"g":"regras"},{"n":{"pt-BR":"Cruzamento de dados","en":"Data joins"},"g":"regras"},{"n":{"pt-BR":"Relatórios","en":"Reports"},"g":"regras"},{"n":{"pt-BR":"Servidor","en":"Server"},"g":"servidor"},{"n":{"pt-BR":"Leitura de arquivos","en":"File parsing"},"g":"servidor"},{"n":{"pt-BR":"Rotas e serviços","en":"Routes and services"},"g":"servidor"},{"n":{"pt-BR":"Programa de computador","en":"Desktop app"},"g":"servidor"},{"n":{"pt-BR":"Testes","en":"Tests"},"g":"testes"},{"n":{"pt-BR":"Ferramentas","en":"Tools"},"g":"apoio"},{"n":{"pt-BR":"Raiz do projeto","en":"Project root"},"g":"/"}],"files":[["universal/src/app/avisos.ts",0,29],["universal/src/app/busca.ts",0,73],["universal/src/app/cobertura.ts",0,19],["universal/src/app/colsInfo.ts",0,26],["universal/src/app/destaque.ts",0,44],["universal/src/app/diffBox.ts",0,14],["universal/src/app/dom.ts",0,14],["universal/src/app/esqueleto.ts",0,21],["universal/src/app/explicaCartao.ts",0,52],["universal/src/app/explorer.ts",0,53],["universal/src/app/filtro.ts",0,25],["universal/src/app/format.ts",0,5],["universal/src/app/importFlow.ts",0,202],["universal/src/app/joinPanel.ts",0,105],["universal/src/app/legado.ts",0,43],["universal/src/app/menuExportar.ts",0,17],["universal/src/app/metricas.ts",0,17],["universal/src/app/ordem.ts",0,72],["universal/src/app/painelCtx.ts",0,21],["universal/src/app/painelFiltros.ts",0,73],["universal/src/app/shell.ts",0,40],["universal/src/app/topo.ts",0,67],["universal/src/csv.ts",0,67],["universal/src/docx.ts",0,128],["universal/src/formats.ts",0,31],["universal/src/formula.ts",0,238],["universal/src/grid.ts",0,157],["universal/src/main.ts",0,786],["universal/src/parquet.ts",0,59],["universal/src/parse.ts",0,392],["universal/src/pdf.ts",0,90],["universal/src/pdfPaginas.ts",0,35],["universal/src/profile.ts",0,232],["universal/src/project.ts",0,214],["universal/src/quadros.ts",0,77],["universal/src/report.ts",0,315],["universal/src/shapes.ts",0,114],["universal/src/similar.ts",0,82],["universal/src/suggest.ts",0,11],["universal/src/tableview.ts",0,46],["universal/src/types.ts",0,168],["universal/src/util.ts",0,49],["universal/src/xlsx.ts",0,52],["universal/src/xlsxFormatos.ts",0,68],["universal/src/zipSeguro.ts",0,75],["universal/src/charts/bubble.ts",1,41],["universal/src/charts/builtin.ts",1,17],["universal/src/charts/dataAlt.ts",1,22],["universal/src/charts/funnel.ts",1,31],["universal/src/charts/heatmap.ts",1,46],["universal/src/charts/host.ts",1,10],["universal/src/charts/map.ts",1,102],["universal/src/charts/mapLayers.ts",1,115],["universal/src/charts/registry.ts",1,50],["universal/src/charts/scatter.ts",1,18],["universal/src/charts/small.ts",1,26],["universal/src/charts/tooltip.ts",1,7],["universal/src/design/chartTheme.ts",1,101],["universal/src/design/palette.ts",1,9],["universal/src/design/theme.ts",1,66],["universal/src/geo/export.ts",2,30],["universal/src/geo/geometry.ts",2,155],["universal/src/geo/pares.ts",2,57],["universal/src/geo/read.ts",2,121],["universal/src/geo/table.ts",2,34],["universal/src/geo/thematic.ts",2,37],["web/eslint.config.js",3,9],["web/src/App.tsx",3,155],["web/src/components/AnalyticsPanel.tsx",3,532],["web/src/components/ChartCard.tsx",3,68],["web/src/components/ChartPanel.tsx",3,164],["web/src/components/DetailPanel.tsx",3,149],["web/src/components/FilterBar.tsx",3,142],["web/src/components/Kpis.tsx",3,59],["web/src/components/LocalityNamesMap.tsx",3,149],["web/src/components/LocationMaps.tsx",3,247],["web/src/components/MapPanel.tsx",3,285],["web/src/components/RecordsAppendix.tsx",3,66],["web/src/components/charts.tsx",3,363],["web/src/lib/api.ts",3,56],["web/src/lib/basemaps.test.ts",3,15],["web/src/lib/basemaps.ts",3,46],["web/src/lib/format.test.ts",3,30],["web/src/lib/format.ts",3,78],["web/src/lib/html.ts",3,4],["web/src/lib/printHooks.ts",3,31],["web/src/lib/static.ts",3,18],["web/src/lib/types.ts",3,152],["web/src/lib/useAsync.ts",3,34],["web/src/main.tsx",3,14],["web/src/pages/About.tsx",3,121],["web/src/pages/Dashboard.tsx",3,71],["web/src/pages/Import.tsx",3,316],["web/src/pages/Login.tsx",3,49],["web/src/pages/Manual.tsx",3,134],["web/src/pages/Report.tsx",3,88],["web/src/pages/Users.tsx",3,111],["web/src/static/analytics.ts",3,267],["web/src/static/engine.ts",3,315],["web/vite.config.ts",3,13],["universal/src/analytics/chartData.ts",4,312],["universal/src/analytics/cobertura.ts",4,130],["universal/src/analytics/colunasTempo.ts",4,44],["universal/src/analytics/conclusao.ts",4,194],["universal/src/analytics/curadoria.ts",4,183],["universal/src/analytics/explicacao.ts",4,176],["universal/src/analytics/explore.ts",4,46],["universal/src/analytics/forma.ts",4,24],["universal/src/analytics/format.ts",4,4],["universal/src/analytics/insights.ts",4,133],["universal/src/analytics/kpis.ts",4,74],["universal/src/analytics/nomes.ts",4,154],["universal/src/analytics/passo.ts",4,66],["universal/src/analytics/quality.ts",4,93],["universal/src/analytics/rates.ts",4,30],["universal/src/analytics/recommend.ts",4,211],["universal/src/analytics/semantic.ts",4,194],["universal/src/analytics/tidy.ts",4,218],["universal/src/join/join.ts",5,230],["universal/src/join/spatial.ts",5,44],["universal/src/reports/mapaPontos.ts",6,64],["universal/src/reports/resumo.ts",6,56],["universal/src/reports/screen.ts",6,234],["universal/src/reports/territory.ts",6,44],["server/eslint.config.js",7,7],["server/src/app.ts",7,158],["server/src/audit.ts",7,14],["server/src/auth.ts",7,99],["server/src/backup.ts",7,92],["server/src/config.ts",7,69],["server/src/db.ts",7,127],["server/src/geo-context.ts",7,59],["server/src/index.ts",7,29],["server/src/snapshot.ts",7,126],["server/src/users.ts",7,10],["server/vitest.config.ts",7,3],["server/src/parsing/fields.ts",8,150],["server/src/parsing/geo.ts",8,35],["server/src/parsing/index.ts",8,27],["server/src/parsing/kml.ts",8,223],["server/src/parsing/kmz.ts",8,91],["server/src/parsing/locality.ts",8,91],["server/src/parsing/normalize.ts",8,366],["server/src/parsing/text.ts",8,47],["server/src/parsing/types.ts",8,148],["server/src/routes/admin.ts",9,87],["server/src/routes/data.ts",9,128],["server/src/routes/imports.ts",9,128],["server/src/routes/manual.ts",9,59],["server/src/services/importer.ts",9,171],["server/src/services/kml-export.ts",9,102],["server/src/services/queries.ts",9,304],["universal/desktop/atualizacao.cjs",10,132],["universal/desktop/build-leve.mjs",10,18],["universal/desktop/main.cjs",10,170],["universal/desktop/prepare.mjs",10,12],["universal/desktop/publicar-atualizacao.mjs",10,18],["server/test/admin.test.ts",11,162],["server/test/analytics.test.ts",11,93],["server/test/api.test.ts",11,257],["server/test/boundary.test.ts",11,33],["server/test/geo-context.test.ts",11,37],["server/test/helpers.ts",11,53],["server/test/mymaps.test.ts",11,91],["server/test/parsing.test.ts",11,184],["server/test/snapshot.test.ts",11,152],["universal/bench/desempenho.bench.ts",11,50],["universal/e2e/acessibilidade.mjs",11,210],["universal/e2e/capturas.mjs",11,46],["universal/e2e/desktop.mjs",11,207],["universal/e2e/e2e.mjs",11,721],["universal/test/agregacao.test.ts",11,169],["universal/test/atualizacao.test.ts",11,173],["universal/test/bateria.test.ts",11,136],["universal/test/bateria/gera.py",11,391],["universal/test/bateria/gera_formatos.py",11,76],["universal/test/conclusao.test.ts",11,182],["universal/test/core.test.ts",11,389],["universal/test/curadoria.test.ts",11,202],["universal/test/daltonismo.test.ts",11,55],["universal/test/design.test.ts",11,101],["universal/test/explorar.test.ts",11,71],["universal/test/fase1.test.ts",11,74],["universal/test/fase4.test.ts",11,114],["universal/test/fixtures-dominios.test.ts",11,135],["universal/test/fluxos.test.ts",11,62],["universal/test/formatos.test.ts",11,27],["universal/test/formula.test.ts",11,59],["universal/test/geo.test.ts",11,176],["universal/test/juncao.test.ts",11,213],["universal/test/legado.test.ts",11,60],["universal/test/leitura-geral.test.ts",11,83],["universal/test/modularidade.test.ts",11,65],["universal/test/parquet.test.ts",11,62],["universal/test/passo.test.ts",11,33],["universal/test/project.test.ts",11,65],["universal/test/quadros.test.ts",11,85],["universal/test/relatorio.test.ts",11,76],["universal/test/release.test.ts",11,94],["universal/test/shapes.test.ts",11,138],["universal/test/topo.test.ts",11,77],["universal/test/util/cor.ts",11,76],["universal/test/util/exemplos.ts",11,22],["universal/test/zipSeguro.test.ts",11,90],["scripts/confere-html.mjs",12,29],["scripts/gen-sample.mjs",12,43],["scripts/gerar-pdf.mjs",12,54],["server/src/cli/create-user.ts",12,20],["server/src/cli/gerar-html.ts",12,54],["server/src/cli/restore.ts",12,20],["universal/eslint.config.js",12,17],["universal/vite.config.ts",12,13],["universal/vitest.bench.config.ts",12,5],["iniciar-painel.ps1",13,33]],"links":[[0,6],[0,40],[1,40],[2,6],[2,40],[2,101],[3,6],[3,40],[3,116],[4,6],[4,8],[4,121],[5,6],[5,33],[7,6],[8,6],[8,105],[8,111],[9,6],[9,40],[9,100],[9,106],[9,111],[9,116],[10,40],[10,112],[10,115],[12,5],[12,6],[12,7],[12,11],[12,22],[12,24],[12,29],[12,32],[12,33],[12,35],[12,38],[12,40],[12,118],[13,6],[13,40],[13,118],[14,32],[14,33],[14,40],[14,116],[15,6],[16,25],[16,40],[16,108],[17,6],[18,40],[19,6],[19,18],[20,59],[21,1],[21,6],[21,18],[21,40],[23,44],[25,32],[25,40],[26,32],[26,40],[27,0],[27,1],[27,2],[27,3],[27,4],[27,6],[27,8],[27,9],[27,10],[27,11],[27,12],[27,13],[27,14],[27,15],[27,16],[27,17],[27,18],[27,19],[27,20],[27,21],[27,22],[27,24],[27,25],[27,29],[27,32],[27,33],[27,36],[27,37],[27,38],[27,39],[27,40],[27,42],[27,46],[27,47],[27,50],[27,57],[27,58],[27,59],[27,103],[27,105],[27,107],[27,108],[27,109],[27,111],[27,116],[27,118],[27,122],[28,40],[29,22],[29,23],[29,24],[29,26],[29,28],[29,30],[29,32],[29,34],[29,40],[29,41],[29,43],[29,44],[29,63],[29,64],[30,31],[31,32],[32,40],[32,41],[33,25],[33,32],[33,40],[34,40],[34,41],[35,40],[35,101],[35,104],[35,121],[36,26],[36,32],[36,40],[36,41],[36,100],[37,40],[38,100],[38,108],[38,109],[38,110],[38,113],[38,114],[38,115],[38,116],[38,117],[39,32],[39,40],[40,61],[45,6],[45,36],[45,40],[45,41],[45,47],[45,50],[45,58],[46,45],[46,48],[46,49],[46,51],[46,53],[46,54],[46,55],[47,6],[48,6],[48,36],[48,40],[48,41],[48,47],[48,50],[48,58],[49,6],[49,36],[49,38],[49,40],[49,41],[49,50],[51,6],[51,32],[51,40],[51,50],[51,52],[51,56],[51,60],[51,62],[52,32],[52,40],[52,56],[52,58],[52,61],[52,65],[53,40],[53,50],[53,100],[54,6],[54,32],[54,40],[54,50],[54,58],[54,111],[55,6],[55,38],[55,50],[55,58],[57,59],[60,32],[60,40],[60,61],[62,32],[62,40],[62,61],[63,61],[64,61],[67,79],[67,83],[67,86],[67,87],[67,90],[67,91],[67,92],[67,93],[67,94],[67,95],[67,96],[68,69],[68,78],[68,79],[68,83],[68,87],[68,88],[68,97],[69,78],[70,79],[70,83],[70,87],[70,88],[71,79],[71,83],[71,87],[71,88],[72,79],[72,83],[72,87],[72,88],[73,83],[73,87],[74,79],[74,81],[74,84],[74,85],[74,87],[74,88],[75,79],[75,83],[75,87],[75,88],[76,79],[76,81],[76,83],[76,84],[76,85],[76,87],[76,88],[77,79],[77,83],[77,87],[78,83],[78,85],[79,86],[79,98],[80,81],[82,83],[83,87],[86,98],[88,79],[89,67],[90,78],[90,83],[90,98],[91,68],[91,70],[91,71],[91,72],[91,73],[91,74],[91,75],[91,76],[91,79],[91,83],[91,87],[91,88],[92,79],[92,83],[92,87],[92,88],[93,79],[93,87],[94,79],[94,83],[94,87],[94,88],[95,68],[95,70],[95,72],[95,73],[95,74],[95,75],[95,76],[95,77],[95,78],[95,79],[95,83],[95,86],[95,87],[95,88],[95,90],[95,98],[96,79],[96,83],[96,87],[96,88],[97,98],[98,97],[100,26],[100,32],[100,40],[100,41],[100,108],[100,112],[101,40],[101,104],[101,108],[101,111],[101,112],[101,116],[102,32],[102,40],[102,116],[103,32],[103,40],[103,100],[103,104],[103,107],[103,108],[103,109],[103,111],[104,40],[104,112],[104,116],[105,32],[105,40],[105,100],[105,103],[105,104],[105,107],[105,108],[105,109],[105,111],[106,40],[106,100],[106,116],[107,36],[107,40],[107,100],[109,40],[109,100],[109,108],[109,111],[110,32],[110,40],[110,102],[110,108],[110,111],[110,113],[110,116],[110,117],[111,40],[111,108],[111,116],[112,32],[112,40],[113,32],[113,37],[113,40],[113,117],[114,26],[114,32],[114,40],[114,100],[115,32],[115,40],[115,62],[115,101],[115,102],[115,104],[115,112],[115,113],[115,116],[115,117],[116,32],[116,40],[117,26],[117,32],[117,36],[117,40],[117,100],[117,104],[117,108],[117,114],[118,32],[118,40],[118,119],[119,32],[119,40],[119,61],[120,32],[120,35],[120,40],[120,108],[121,104],[122,6],[122,7],[122,8],[122,11],[122,22],[122,32],[122,35],[122,38],[122,40],[122,57],[122,59],[122,101],[122,111],[122,120],[122,123],[123,32],[123,40],[123,61],[123,65],[123,116],[125,126],[125,127],[125,129],[125,130],[125,131],[125,145],[125,146],[125,147],[125,148],[125,149],[126,127],[126,130],[127,130],[128,129],[128,130],[132,125],[132,129],[132,130],[132,134],[133,98],[133,138],[134,127],[134,130],[136,143],[136,144],[137,144],[138,139],[138,140],[138,142],[138,143],[138,144],[139,140],[139,143],[139,144],[141,143],[142,136],[142,137],[142,141],[142,143],[142,144],[145,126],[145,127],[145,128],[145,129],[145,130],[145,134],[145,149],[146,97],[146,98],[146,126],[146,127],[146,130],[146,149],[146,150],[146,151],[147,126],[147,127],[147,129],[147,130],[147,138],[147,149],[148,126],[148,127],[148,130],[148,138],[148,149],[149,126],[149,127],[149,129],[149,130],[149,138],[151,130],[151,138],[151,149],[154,152],[157,125],[157,128],[157,129],[157,130],[157,138],[157,162],[158,97],[158,98],[159,146],[159,151],[159,162],[160,137],[160,162],[161,131],[162,125],[162,129],[162,130],[162,134],[163,138],[164,136],[164,138],[165,98],[165,133],[165,162],[166,29],[166,32],[166,40],[166,61],[166,118],[166,119],[171,32],[171,38],[171,40],[173,29],[173,32],[173,38],[173,40],[173,101],[173,105],[173,107],[173,111],[173,116],[176,4],[176,32],[176,35],[176,40],[176,100],[176,103],[176,111],[176,116],[176,121],[177,22],[177,29],[177,32],[177,37],[177,38],[177,42],[178,29],[178,32],[178,36],[178,37],[178,38],[178,40],[178,101],[178,104],[178,105],[178,107],[178,121],[178,202],[179,58],[179,65],[179,201],[180,57],[180,58],[180,59],[181,32],[181,40],[181,53],[181,100],[181,106],[181,116],[182,22],[182,23],[182,29],[182,33],[182,40],[183,32],[183,38],[183,40],[183,116],[184,29],[184,32],[184,38],[184,40],[184,116],[185,40],[185,60],[185,62],[186,24],[186,29],[187,25],[188,29],[188,60],[188,61],[188,63],[188,65],[189,40],[189,61],[189,118],[189,119],[190,14],[190,29],[190,32],[190,33],[190,38],[190,111],[190,116],[191,29],[191,31],[191,32],[191,43],[191,102],[191,103],[191,109],[191,111],[191,116],[193,28],[193,29],[193,32],[193,38],[194,40],[194,112],[195,33],[195,40],[196,29],[196,32],[196,36],[196,38],[197,32],[197,35],[197,40],[197,61],[197,123],[198,24],[198,33],[198,42],[199,35],[199,36],[199,39],[199,41],[200,1],[200,17],[200,40],[203,23],[203,29],[203,44],[207,127],[207,129],[207,130],[207,134],[208,131],[208,133],[209,128],[209,129]],"passos":[],"semLigacoes":["ps1"]};
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),TAU=Math.PI*2;
+// Um texto do projeto pode ser uma frase só ou uma por idioma: {"pt-BR": "...", "en": "..."}.
+let L=D.idioma,X=D.textos[L];const tr=v=>typeof v==='string'?v:v[L]||v['pt-BR']||v.en;
+const TEMA=D.passos.length>0,rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const COR=Object.fromEntries(Object.entries(D.grupos).map(([k,v])=>[k,rgb(v.cor)]));
+const num=n=>n.toLocaleString(L),frase=(t,v)=>t.replace(/\{(\w+)\}/g,(_,k)=>v[k]);
+// No desenho cabe só o fim do caminho; o painel mostra o nome inteiro.
+const curto=m=>{const n=tr(D.mods[m].n);return n.length>22&&n.includes('/')?'…/'+n.split('/').pop():n;};
+const cor=(k,a)=>`rgba(${COR[k]},${a})`,N=D.files.length,M=D.mods.length;
+const membros=D.mods.map((_,m)=>D.files.flatMap((f,i)=>f[1]===m?[i]:[]));
+const maxL=Math.max(...D.files.map(f=>f[2]));
+const calmo=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W=0,H=0,cx=0,cy=0,R=0,zoom=1,girX=0,girY=0,alvoX=0,morf=0,alvoMorf=0,sel=-1,passo=0,prog=0,tocando=!calmo,salto=Math.max(1,Math.ceil(D.links.length/4000)),sobre=-1,arrasto=null,ocioso=0;
+const peso=membros.map(m=>Math.sqrt(m.length)+2),larg=peso.slice(),ini=[],fim=[],P=Array.from({length:N},()=>({}));
+const seta=new Set();
+
+// Áreas de texto da página: nome de módulo que cairia em cima delas não é desenhado (o painel lista todos).
+let ocupado=[];
+function tamanho(){const d=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;cv.width=W*d;cv.height=H*d;g.setTransform(d,0,0,d,0,0);
+ const cel=W<=820,alto=$('resumo').getBoundingClientRect().bottom+22,baixo=document.querySelector('aside').getBoundingClientRect().top-6;cx=cel?W/2:(W-330)/2;cy=cel?(alto+baixo)/2:H/2+4;R=cel?Math.max(60,Math.min(W*.33,(baixo-alto)/2.95)):Math.min((W-330)*.29,H*.31);
+ ocupado=[...document.querySelectorAll('header>*,#legenda>*,footer>a')].map(e=>{const r=document.createRange();r.selectNodeContents(e);return r.getBoundingClientRect();}).filter(r=>r.width).map(r=>[r.left,r.top,r.width,r.height]);}
+addEventListener('resize',tamanho);tamanho();
+
+// Circulo (como um relogio) e esfera (cada modulo e um gomo): a mesma lista de arquivos em duas posicoes.
+function posicoes(){
+ const soma=peso.reduce((a,b)=>a+b,0),extra=sel<0?0:soma*Math.min(.45,membros[sel].length*.04);let t=0;
+ for(let m=0;m<M;m++){larg[m]+=((peso[m]+(m===sel?extra:0))-larg[m])*.12;t+=larg[m];}
+ let a=-Math.PI/2;const vao=.022;
+ for(let m=0;m<M;m++){const l=larg[m]/t*TAU;ini[m]=a+vao;fim[m]=a+l-vao;a+=l;
+  const q=membros[m],n=q.length;
+  q.forEach((i,k)=>{const u=(k+.5)/n,an=ini[m]+(fim[m]-ini[m])*u,lat=Math.asin(1.8*u-.9),lon=(ini[m]+fim[m])/2+((k%3)-1)*(fim[m]-ini[m])*.25;
+   const x=Math.cos(an)*(1-morf)+Math.cos(lat)*Math.cos(lon)*morf,y=Math.sin(an)*(1-morf)+Math.sin(lat)*morf,z=Math.cos(lat)*Math.sin(lon)*morf;
+   P[i].v=[x,y,z];});}
+}
+function proj(v,r=1){let[x,y,z]=v;x*=r;y*=r;z*=r;
+ const c=Math.cos(girY),s=Math.sin(girY);[x,z]=[x*c+z*s,z*c-x*s];
+ const d=Math.cos(girX),e=Math.sin(girX);[y,z]=[y*d-z*e,y*e+z*d];
+ const f=3.4/(3.4-z);return[cx+x*R*zoom*f,cy+y*R*zoom*f,z];}
+const meio=(a,b,k)=>a.map((q,i)=>(q+b[i])/2*k);
+const ponto=(a,c,b,t)=>a.map((q,i)=>(1-t)*(1-t)*q+2*t*(1-t)*c[i]+t*t*b[i]);
+function curva(a,b,k){const c=proj(meio(P[a].v,P[b].v,k)),p=proj(P[a].v),q=proj(P[b].v);g.beginPath();g.moveTo(p[0],p[1]);g.quadraticCurveTo(c[0],c[1],q[0],q[1]);g.stroke();}
+const noModo=()=>sel<0;
+
+function desenhar(){
+ g.clearRect(0,0,W,H);posicoes();
+ const emCaminho=noModo(),at=D.passos[passo],foco=sobre>=0?sobre:-1;seta.clear();
+ g.lineWidth=.7;
+ for(let n=0;n<D.links.length;n+=foco<0&&sel<0?salto:1){const[a,b]=D.links[n],ma=D.files[a][1],mb=D.files[b][1];let o;
+  if(foco>=0)o=a===foco||b===foco?.95:.03;else if(sel>=0)o=ma===sel||mb===sel?.42:.025;else o=.1;
+  if(o>.3){seta.add(a);seta.add(b);}
+  g.strokeStyle=cor(D.mods[mb].g,o);curva(a,b,.18+.5*morf);}
+ for(let i=0;i<N;i++){const[f,m,l]=D.files[i],k=D.mods[m].g,alto=.05+.24*Math.sqrt(l/maxL),v=P[i].v,p=proj(v,1.03),q=proj(v,1.03+alto),fundo=morf*(p[2]<0?.55:0);
+  let o=foco>=0?(i===foco||seta.has(i)?1:.2):sel>=0?(m===sel?1:seta.has(i)?.75:.16):.62;
+  g.strokeStyle=cor(k,o*(1-fundo));g.lineWidth=i===foco||m===sel?2.4:1.5;g.beginPath();g.moveTo(p[0],p[1]);g.lineTo(q[0],q[1]);g.stroke();P[i].t=q;}
+ g.font='12.5px system-ui,"Segoe UI",sans-serif';g.textBaseline='middle';
+ const usados=[...ocupado];
+ for(let m=0;m<M;m++){const k=D.mods[m].g,vivo=sel===m||(emCaminho&&TEMA&&D.files[at.i][1]===m),n=14;
+  if(morf<.98){g.beginPath();for(let s=0;s<=n;s++){const a=ini[m]+(fim[m]-ini[m])*s/n,p=proj([Math.cos(a),Math.sin(a),0],1.37);s?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);}
+   g.strokeStyle=cor(k,(vivo?1:.42)*(1-morf));g.lineWidth=vivo?4:1.6;g.stroke();}
+  const a=(ini[m]+fim[m])/2,p=proj([Math.cos(a),Math.sin(a)*(1-morf),Math.sin(a)*morf],1.45);
+  if(morf>.5&&p[2]<-.15&&!vivo)continue;
+  const cel=W<=820;if(cel&&!vivo)continue;
+  const esq=p[0]<cx-4,x=p[0],w=g.measureText(curto(m)).width,cxa=[esq?x-w:x,p[1]-8,w,16];
+  if(!vivo&&usados.some(u=>cxa[0]<u[0]+u[2]+6&&u[0]<cxa[0]+cxa[2]+6&&cxa[1]<u[1]+u[3]&&u[1]<cxa[1]+16))continue;usados.push(cxa);
+  g.textAlign=esq?'right':'left';g.fillStyle=vivo?'#fff':'rgba(190,208,210,.8)';
+  if(cel){const mw=Math.min(Math.max(x,w/2+8),W-w/2-8);g.textAlign='center';g.fillText(curto(m),mw,p[1]);}else g.fillText(curto(m),x,p[1]);}
+ if(emCaminho&&TEMA&&foco<0)caminho();
+ if(foco>=0){const t=P[foco].t,n=D.files[foco][0].split('/').pop(),w=g.measureText(n).width+16,x=Math.min(Math.max(t[0]+10,6),W-w-6);
+  g.fillStyle='#07131af5';g.strokeStyle='#3d5c63';g.lineWidth=1;g.beginPath();g.roundRect(x,t[1]-14,w,28,6);g.fill();g.stroke();g.fillStyle='#fff';g.textAlign='left';g.fillText(n,x+8,t[1]);}
+}
+// Arquivos vizinhos no circulo: a bolinha do passo entra um pouco para dentro, para os numeros nao se cobrirem.
+const FUNDO=D.passos.map((p,k)=>.85**D.passos.slice(0,k).filter(o=>D.files[o.i][1]===D.files[p.i][1]&&Math.abs(o.i-p.i)<7).length),base=s=>P[s.i].v.map(q=>q*FUNDO[D.passos.indexOf(s)]);
+function caminho(){
+ const C=s=>rgb(D.quem[s.q].cor);
+ const trecho=(a,b,ate)=>{const u=base(a),v=base(b),c=meio(u,v,.35+1.15*morf);g.beginPath();for(let s=0;s<=26;s++){const p=proj(ponto(u,c,v,ate*s/26));s?g.lineTo(p[0],p[1]):g.moveTo(p[0],p[1]);}return proj(ponto(u,c,v,ate));};
+ for(let s=1;s<=passo;s++){const a=D.passos[s-1],b=D.passos[s],ult=s===passo,k=C(b);const p=trecho(a,b,ult?Math.min(prog*1.6,1):1);
+  g.strokeStyle=`rgba(${k},.2)`;g.lineWidth=ult?9:5;g.stroke();g.strokeStyle=`rgba(${k},${ult?1:.7})`;g.lineWidth=ult?2.8:1.8;g.stroke();
+  if(ult&&prog<.63){g.fillStyle='#fff';g.beginPath();g.arc(p[0],p[1],5,0,TAU);g.fill();}}
+ for(let s=0;s<=passo;s++){const a=D.passos[s],chegou=s<passo||s===0||prog>=.62,p=proj(base(a)),k=C(a);if(!chegou)continue;
+  g.fillStyle='#03080d';g.strokeStyle=`rgb(${k})`;g.lineWidth=2;g.beginPath();g.arc(p[0],p[1],s===passo?11:9,0,TAU);g.fill();g.stroke();
+  g.fillStyle='#fff';g.textAlign='center';g.font='600 11px system-ui,"Segoe UI",sans-serif';g.fillText(s+1,p[0],p[1]+.5);}
+}
+
+const el=(t,x,c)=>{const e=document.createElement(t);if(x!==undefined)e.textContent=x;if(c)e.className=c;return e;};
+const nomes=(m,ida)=>{const q={};for(const[a,b]of D.links){const x=D.files[ida?a:b][1],y=D.files[ida?b:a][1];if(x===m&&y!==m)q[y]=(q[y]||0)+1;}
+ return Object.entries(q).sort((a,b)=>b[1]-a[1]).slice(0,5).map(([k,v])=>`${tr(D.mods[k].n)} (${v})`).join(', ')||X.nenhum;};
+const quem=(texto,cor)=>{const e=el('div',texto,'quem');e.style.color=cor;return e;};
+const resumo=()=>frase(X.resumo,{arquivos:num(N),ligacoes:num(D.links.length)});
+function ficha(){const f=$('ficha');
+ if(sel>=0){const q=membros[sel],g=D.grupos[D.mods[sel].g],linhas=q.reduce((a,i)=>a+D.files[i][2],0);
+  f.replaceChildren(quem(tr(g.nome),g.cor),el('h2',tr(D.mods[sel].n)),el('p',frase(X.tamanho,{arquivos:num(q.length),linhas:num(linhas)})),el('p',frase(X.usa,{lista:nomes(sel,true)})),el('p',frase(X.usado,{lista:nomes(sel,false)})));}
+ else if(TEMA){const s=D.passos[passo],r=D.quem[s.q];f.replaceChildren(quem(tr(r.nome),r.cor),el('h2',`${passo+1}. ${tr(s.t)}`),el('p',tr(s.d)),el('code',D.files[s.i][0]));}
+ else f.replaceChildren(el('h2',X.voltar),el('p',resumo()+'.'),el('p',X.legenda));
+ const atual=TEMA?(sel<0?passo:-1):sel;
+ [...$('passos').querySelectorAll('button')].forEach((b,i)=>i===atual?(b.setAttribute('aria-current','step'),b.scrollIntoView({block:'nearest'})):b.removeAttribute('aria-current'));
+ $('modulo').value=sel;$('tocar').textContent=TEMA?(tocando&&sel<0?X.pausar:X.tocar):(tocando?X.pausarVolta:X.tocarVolta);}
+const ir=(n,para)=>{sel=-1;passo=(n+D.passos.length)%D.passos.length;prog=calmo?1:0;if(para)tocando=false;ficha();};
+const modulo=m=>{sel=m;tocando=m<0&&tocando&&TEMA;ficha();};
+const andar=d=>TEMA?ir(passo+d,true):modulo(sel<0?(d>0?0:M-1):(sel+d+M)%M);
+$('tocar').onclick=()=>{if(TEMA&&sel>=0){sel=-1;tocando=true;}else tocando=!tocando;if(TEMA&&tocando&&passo===D.passos.length-1&&prog>=1)ir(0);prog=TEMA?prog:1;ficha();};
+$('antes').onclick=()=>andar(-1);$('depois').onclick=()=>andar(1);
+$('esfera').onclick=e=>{alvoMorf=alvoMorf?0:1;alvoX=alvoMorf?-.35:0;e.currentTarget.setAttribute('aria-pressed',!!alvoMorf);if(calmo)morf=alvoMorf;};
+$('modulo').onchange=e=>modulo(+e.target.value);
+// Tudo o que é texto fixo da página; roda de novo quando a pessoa troca o idioma.
+function rotulos(){const s=$('modulo'),opcao=(texto,valor)=>{const o=el('option',texto);o.value=valor;s.append(o);};
+ document.documentElement.lang=L;document.title=tr(D.titulo);$('titulo').textContent=tr(D.titulo);$('resumo').textContent=resumo();
+ s.replaceChildren();opcao(TEMA?X.escolher:X.voltar,-1);D.mods.forEach((m,i)=>opcao(tr(m.n),i));
+ $('passos').replaceChildren(...(TEMA?D.passos:D.mods).map((p,i)=>{const li=el('li'),b=el('button',TEMA?`${i+1}. ${tr(p.t)}`:tr(p.n));b.style.setProperty('--tom',TEMA?D.quem[p.q].cor:D.grupos[p.g].cor);b.onclick=()=>TEMA?ir(i,true):modulo(i);li.append(b);return li;}));
+ $('legenda').replaceChildren(...[...new Set(D.mods.map(m=>m.g))].map(k=>{const s=el('span'),c=el('i','','cor');c.style.background=D.grupos[k].cor;s.append(c,tr(D.grupos[k].nome));return s;}),el('div',X.legenda,'nota'));
+ if(D.semLigacoes.length)$('legenda').append(el('div',frase(X.semLigacoes,{lista:D.semLigacoes.join(', ')}),'nota'));
+ $('esfera').textContent=X.esfera;$('assinatura').lastChild.textContent=X.assinatura;$('assinatura').hidden=!D.assinatura;$('idioma').textContent=X.sigla;$('idioma').lang=L==='en'?'pt-BR':'en';
+ for(const[id,texto]of[['c',X.descricao],['antes',X.antes],['depois',X.depois],['modulo',X.escolher],['idioma',X.trocar]])$(id).setAttribute('aria-label',texto);
+ ficha();tamanho();}
+$('assinatura').firstChild.src=document.querySelector('link[rel=icon]').href;
+$('idioma').onclick=()=>{L=L==='en'?'pt-BR':'en';X=D.textos[L];rotulos();};
+
+const perto=(x,y)=>{let b=-1,d=14;for(let i=0;i<N;i++){const t=P[i].t;if(!t||(morf>.5&&t[2]<0))continue;const v=proj(P[i].v,1.03),dx=t[0]-v[0],dy=t[1]-v[1],u=Math.max(0,Math.min(1,((x-v[0])*dx+(y-v[1])*dy)/(dx*dx+dy*dy||1))),e=Math.hypot(x-v[0]-u*dx,y-v[1]-u*dy);if(e<d){d=e;b=i;}}return b;};
+const setor=(x,y)=>{const r=Math.hypot(x-cx,y-cy)/(R*zoom);if(morf>.5||r<.98||r>1.9)return-1;let a=Math.atan2(y-cy,x-cx);if(a<-Math.PI/2)a+=TAU;for(let m=0;m<M;m++)if(a>=ini[m]-.03&&a<=fim[m]+.03)return m;return-1;};
+cv.onpointerdown=e=>{arrasto={x:e.clientX,y:e.clientY,gx:girX,gy:girY,andou:false};cv.setPointerCapture(e.pointerId);};
+cv.onpointermove=e=>{if(arrasto){const dx=e.clientX-arrasto.x,dy=e.clientY-arrasto.y;if(Math.hypot(dx,dy)>5)arrasto.andou=true;if(arrasto.andou){girY=arrasto.gy+dx*.006;alvoX=girX=Math.max(-1.3,Math.min(1.3,arrasto.gx+dy*.006));ocioso=performance.now()+2500;sobre=-1;}}else sobre=e.pointerType==='mouse'?perto(e.clientX,e.clientY):-1;};
+cv.onpointerup=e=>{if(arrasto&&!arrasto.andou){const i=perto(e.clientX,e.clientY),m=i>=0?D.files[i][1]:setor(e.clientX,e.clientY);modulo(m===sel?-1:m);}arrasto=null;};
+cv.onpointerleave=()=>sobre=-1;
+cv.addEventListener('wheel',e=>{e.preventDefault();zoom=Math.max(.6,Math.min(2.6,zoom*Math.exp(-e.deltaY*.001)));},{passive:false});
+document.onkeydown=e=>{if(e.key==='Escape')modulo(-1);};
+
+let ant=performance.now();
+function quadro(t){const dt=Math.min((t-ant)/1000,.05);ant=t;morf+=(alvoMorf-morf)*Math.min(1,dt*4);
+ if(!arrasto&&t>ocioso&&!calmo){if(alvoMorf)girY+=dt*.16;else{girY=Math.atan2(Math.sin(girY),Math.cos(girY));girY+=(Math.sin(t*.00035)*.32-girY)*dt*2;alvoX=Math.sin(t*.00027)*.16;}}
+ girX+=(alvoX-girX)*Math.min(1,dt*2);
+ if(!TEMA){if(tocando&&(prog+=dt/4.5)>=1){prog=0;sel=(sel+1)%M;ficha();}}
+ else if(sel<0){if(prog<1)prog=Math.min(1,prog+dt/3.4);else if(tocando)ir(passo+1);}
+ desenhar();requestAnimationFrame(quadro);}
+rotulos();requestAnimationFrame(quadro);
+</script>
+</body>
+</html>

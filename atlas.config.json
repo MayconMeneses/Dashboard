@@ -1,0 +1,25 @@
+{
+  "titulo": { "pt-BR": "Arquitetura: Dashboard Universal", "en": "Architecture: Dashboard Universal" },
+  "grupos": {
+    "telas": { "nome": { "pt-BR": "Telas", "en": "Screens" }, "cor": "#78b8f0" },
+    "regras": { "nome": { "pt-BR": "Regras de negócio", "en": "Business rules" }, "cor": "#a48ee8" },
+    "servidor": { "nome": { "pt-BR": "Servidor", "en": "Server" }, "cor": "#6fe3b4" },
+    "testes": { "nome": { "pt-BR": "Testes", "en": "Tests" }, "cor": "#e58aa5" },
+    "apoio": { "nome": { "pt-BR": "Ferramentas", "en": "Tools" }, "cor": "#9fb0c4" }
+  },
+  "modulos": [
+    { "nome": { "pt-BR": "Aplicativo", "en": "App" }, "grupo": "telas", "caminhos": ["universal/src", "universal/src/app"] },
+    { "nome": { "pt-BR": "Gráficos e desenho", "en": "Charts and design" }, "grupo": "telas", "caminhos": ["universal/src/charts", "universal/src/design"] },
+    { "nome": { "pt-BR": "Mapas", "en": "Maps" }, "grupo": "telas", "caminhos": ["universal/src/geo"] },
+    { "nome": { "pt-BR": "Painel web", "en": "Web panel" }, "grupo": "telas", "caminhos": ["web"] },
+    { "nome": { "pt-BR": "Análises", "en": "Analytics" }, "grupo": "regras", "caminhos": ["universal/src/analytics"] },
+    { "nome": { "pt-BR": "Cruzamento de dados", "en": "Data joins" }, "grupo": "regras", "caminhos": ["universal/src/join"] },
+    { "nome": { "pt-BR": "Relatórios", "en": "Reports" }, "grupo": "regras", "caminhos": ["universal/src/reports"] },
+    { "nome": { "pt-BR": "Servidor", "en": "Server" }, "grupo": "servidor", "caminhos": ["server"] },
+    { "nome": { "pt-BR": "Leitura de arquivos", "en": "File parsing" }, "grupo": "servidor", "caminhos": ["server/src/parsing"] },
+    { "nome": { "pt-BR": "Rotas e serviços", "en": "Routes and services" }, "grupo": "servidor", "caminhos": ["server/src/routes", "server/src/services"] },
+    { "nome": { "pt-BR": "Programa de computador", "en": "Desktop app" }, "grupo": "servidor", "caminhos": ["universal/desktop"] },
+    { "nome": { "pt-BR": "Testes", "en": "Tests" }, "grupo": "testes", "caminhos": ["universal/test", "universal/e2e", "universal/bench", "server/test"] },
+    { "nome": { "pt-BR": "Ferramentas", "en": "Tools" }, "grupo": "apoio", "caminhos": ["scripts", "universal", "server/src/cli"] }
+  ]
+}
