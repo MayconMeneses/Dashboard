@@ -5,3 +5,4 @@
 
 # conferidos por SHA-256 na atualização automática: nenhum byte pode mudar
 universal/atualizacao/index.html binary
+/docs/arquitetura/atlas.html merge=union
